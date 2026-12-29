@@ -63,6 +63,7 @@ export async function fetchLocalWeather(lat, lon) {
       'temperature_2m,weather_code,wind_speed_10m,wind_direction_10m'
     )
     url.searchParams.set('hourly', 'precipitation_probability')
+    url.searchParams.set('daily', 'sunrise,sunset')
     url.searchParams.set('forecast_days', '1')
     url.searchParams.set('timezone', 'America/Sao_Paulo')
 
@@ -81,6 +82,8 @@ export async function fetchLocalWeather(lat, lon) {
       const current = json.current || {}
       const hourlyTimes = json.hourly?.time || []
       const hourlyRain = json.hourly?.precipitation_probability || []
+      const sunriseRaw = json.daily?.sunrise?.[0]
+      const sunsetRaw = json.daily?.sunset?.[0]
 
       let rainChance = 0
       if (hourlyTimes.length > 0 && current.time) {
@@ -100,6 +103,8 @@ export async function fetchLocalWeather(lat, lon) {
         rainChance: Math.round(rainChance),
         weatherLabel: meta.label,
         weatherIcon: meta.icon,
+        sunrise: sunriseRaw ? sunriseRaw.slice(11, 16) : null,
+        sunset: sunsetRaw ? sunsetRaw.slice(11, 16) : null,
       }
 
       WEATHER_CACHE.set(cacheKey, { timestamp: Date.now(), data })

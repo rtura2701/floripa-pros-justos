@@ -6,6 +6,8 @@ import {
   MapPin,
   Search,
   Sparkles,
+  Sunrise,
+  Sunset,
   X,
 } from 'lucide-react'
 import FilterChips from './FilterChips'
@@ -13,17 +15,20 @@ import LiveStoriesBar from './LiveStoriesBar'
 import PlaceCard from './PlaceCard'
 
 const QUICK_PROMPTS = [
+  'Onde ver o pôr do sol hoje?',
+  'Nascer do sol sem trilha pesada',
+  'Parque verde ou feira pra ir hoje',
   'O que fazer agora com esse clima?',
-  'Onde comer ostras no pôr do sol',
-  'Café tranquilo na Lagoa',
-  'Samba ou feirinha hoje',
-  'Praia calma para banho hoje',
+  'Onde comer ostras no Sul',
 ]
 
 export default function BottomSheet({
   mobileView,
   activeCategory,
   onSelectCategory,
+  sunFilter,
+  onChangeSunFilter,
+  islandWeather,
   seenStoryIds,
   onOpenStory,
   query,
@@ -41,7 +46,9 @@ export default function BottomSheet({
   places,
   selectedPlace,
   savedIds,
+  likedIds,
   onToggleSave,
+  onToggleLike,
   onSelectPlace,
   onViewOnMap,
   userLocation,
@@ -75,7 +82,7 @@ export default function BottomSheet({
               placeholder={
                 hasGeminiKey
                   ? 'Pergunte ao Agente Floripa em tempo real...'
-                  : 'Buscar praia, ostras, café, rolê...'
+                  : 'Buscar mirante, parque, feira, praia...'
               }
               className="w-full rounded-full bg-[#F3F8FF] border border-[#D4E4FA] pl-10 pr-8 py-2.5 text-sm text-[#0B1F3A] placeholder:text-[#526B8D]/75 focus:outline-none focus:bg-white focus:border-[#0070F3] focus:ring-2 focus:ring-[#0070F3]/20"
             />
@@ -148,7 +155,7 @@ export default function BottomSheet({
         <LiveStoriesBar seenStoryIds={seenStoryIds} onOpenStory={onOpenStory} />
 
         {/* Chips de filtro rápido no Mobile Feed */}
-        <div className="lg:hidden bg-white/80 border-b border-[#DCE8F8] px-2.5 py-1.5">
+        <div className="lg:hidden bg-white/90 border-b border-[#DCE8F8] px-2.5 py-1.5">
           <FilterChips
             variant="pills"
             activeCategory={activeCategory}
@@ -159,6 +166,51 @@ export default function BottomSheet({
         </div>
 
         <div className="px-3 sm:px-4 py-3.5 space-y-4">
+          {/* Sub-barra especial da aba Mirantes: Nascer vs Pôr do Sol + horários de hoje */}
+          {activeCategory === 'mirantes' && (
+            <div className="rounded-3xl bg-linear-to-r from-[#FFF0E6] via-[#FFF6E6] to-[#FFE8F0] border border-[#FFC5A8] p-3.5 space-y-2.5 shadow-2xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-extrabold text-[#0B1F3A]">
+                  Mirantes de Sol da Ilha
+                </span>
+                {islandWeather?.sunrise && islandWeather?.sunset && (
+                  <span className="inline-flex items-center gap-2 text-[11px] font-bold text-[#C2410C] tabular-nums">
+                    <span className="inline-flex items-center gap-1">
+                      <Sunrise className="h-3.5 w-3.5 text-[#FF9F1C]" />
+                      {islandWeather.sunrise}
+                    </span>
+                    <span>·</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Sunset className="h-3.5 w-3.5 text-[#F02D65]" />
+                      {islandWeather.sunset}
+                    </span>
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                {[
+                  { id: 'all', label: 'Todos' },
+                  { id: 'sunrise', label: 'Nascer do sol' },
+                  { id: 'sunset', label: 'Pôr do sol' },
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onChangeSunFilter(opt.id)}
+                    className={`rounded-full px-3 py-1.5 text-xs font-bold transition-all cursor-pointer border ${
+                      sunFilter === opt.id
+                        ? 'bg-[#FF6B2B] text-white border-[#FF6B2B] shadow-xs'
+                        : 'bg-white text-[#0B1F3A] border-[#FFC5A8] hover:bg-[#FFF8F2]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Banner para ativar Agente IA com pesquisa em tempo real */}
           {!hasGeminiKey && (
             <button
@@ -270,7 +322,9 @@ export default function BottomSheet({
                   place={place}
                   isSelected={selectedPlace?.id === place.id}
                   isSaved={savedIds.has(place.id)}
+                  isLiked={likedIds.has(place.id)}
                   onToggleSave={onToggleSave}
+                  onToggleLike={onToggleLike}
                   userLocation={userLocation}
                   onSelect={onSelectPlace}
                   onViewOnMap={onViewOnMap}
@@ -294,7 +348,7 @@ export default function BottomSheet({
               </h3>
               <p className="text-xs text-[#526B8D] leading-relaxed">
                 {activeCategory === 'salvos'
-                  ? 'Toque no ícone de marcador nos posts para salvar praias, cafés e rolês no seu roteiro.'
+                  ? 'Toque no ícone de marcador nos posts para salvar praias, mirantes, parques e rolês no seu roteiro.'
                   : 'Tente outro termo ou toque em uma das categorias acima.'}
               </p>
             </div>

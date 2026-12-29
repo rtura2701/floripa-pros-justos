@@ -2,10 +2,11 @@ import {
   Bookmark,
   Coffee,
   Compass,
+  Landmark,
   Music,
   Navigation,
   ShoppingBag,
-  Sun,
+  Sunrise,
   Utensils,
   Waves,
 } from 'lucide-react'
@@ -25,14 +26,16 @@ function ChipIcon({ id, active }) {
   switch (id) {
     case 'praia':
       return <Waves className={cls} style={{ color: iconColor }} />
+    case 'mirantes':
+      return <Sunrise className={cls} style={{ color: iconColor }} />
+    case 'cultura':
+      return <Landmark className={cls} style={{ color: iconColor }} />
     case 'gastronomia':
       return <Utensils className={cls} style={{ color: iconColor }} />
     case 'cafe':
       return <Coffee className={cls} style={{ color: iconColor }} />
     case 'bar_samba':
       return <Music className={cls} style={{ color: iconColor }} />
-    case 'cultura':
-      return <Sun className={cls} style={{ color: iconColor }} />
     case 'feirinha':
       return <ShoppingBag className={cls} style={{ color: iconColor }} />
     case 'outdoor':

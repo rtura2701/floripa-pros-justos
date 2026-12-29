@@ -59,7 +59,7 @@ export default function TopBar({
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
-              <h1 className="font-editorial text-[12.5px] sm:text-xl font-bold leading-tight text-[#0B1F3A] whitespace-nowrap">
+              <h1 className="font-editorial text-[12.5px] sm:text-xl font-bold leading-[1.1] text-[#0B1F3A] whitespace-normal sm:whitespace-nowrap">
                 Floripa pros Justos
               </h1>
               <span className="hidden md:inline-flex items-center rounded-full bg-[#E5F1FF] px-2.5 py-0.5 text-[11px] font-bold text-[#005AD6] border border-[#B8D7FF]">

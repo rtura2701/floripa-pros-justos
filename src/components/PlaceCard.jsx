@@ -9,12 +9,15 @@ import {
   Coffee,
   Compass,
   Droplets,
+  Heart,
+  Landmark,
   MapPin,
   Music,
   Navigation,
   ShoppingBag,
   Sparkles,
-  Sun,
+  Sunrise,
+  Sunset,
   Tag,
   Utensils,
   Waves,
@@ -33,14 +36,16 @@ function CategoryGlyph({ category, className = 'h-5 w-5' }) {
   switch (category) {
     case 'praia':
       return <Waves className={className} />
+    case 'mirantes':
+      return <Sunrise className={className} />
+    case 'cultura':
+      return <Landmark className={className} />
     case 'gastronomia':
       return <Utensils className={className} />
     case 'cafe':
       return <Coffee className={className} />
     case 'bar_samba':
       return <Music className={className} />
-    case 'cultura':
-      return <Sun className={className} />
     case 'feirinha':
       return <ShoppingBag className={className} />
     case 'outdoor':
@@ -54,7 +59,9 @@ export default function PlaceCard({
   place,
   isSelected,
   isSaved = false,
+  isLiked = false,
   onToggleSave,
+  onToggleLike,
   userLocation,
   onSelect,
   onViewOnMap,
@@ -215,7 +222,7 @@ export default function PlaceCard({
           : 'border-[#DCE8F8] shadow-[0_6px_22px_-8px_rgba(11,31,58,0.1)] hover:border-[#0070F3]/45'
       }`}
     >
-      {/* 1. Header estilo Instagram */}
+      {/* 1. Header estilo Instagram (autor/dica local + local + curtir/salvar) */}
       <div className="flex items-start justify-between gap-2 px-4 py-3">
         <div className="flex items-start gap-2.5 min-w-0">
           <div
@@ -242,7 +249,7 @@ export default function PlaceCard({
             </div>
             <p className="text-[12px] text-[#526B8D] mt-0.5">
               <span className="font-bold" style={{ color: cat.textColor }}>
-                {cat.singular}
+                {place.authorTag || cat.singular}
               </span>
               {' · '}
               <span className="font-medium">{place.region}</span>
@@ -256,8 +263,26 @@ export default function PlaceCard({
           </div>
         </div>
 
-        {/* Salvar no Roteiro */}
-        <div className="flex items-center gap-1.5 shrink-0 pt-0.5" onClick={(e) => e.stopPropagation()}>
+        {/* Curtir + Salvar no Roteiro */}
+        <div
+          className="flex items-center gap-1.5 shrink-0 pt-0.5"
+          onClick={(e) => e.stopPropagation()}
+        >
+          {onToggleLike && (
+            <button
+              type="button"
+              onClick={() => onToggleLike(place)}
+              aria-label={isLiked ? 'Descurtir dica' : 'Curtir dica'}
+              title={isLiked ? 'Você curtiu' : 'Curtir dica'}
+              className={`flex h-9 w-9 items-center justify-center rounded-full border transition-all cursor-pointer ${
+                isLiked
+                  ? 'bg-[#FFE8F0] border-[#FFB3C9] text-[#F02D65]'
+                  : 'bg-white border-[#DCE8F8] text-[#526B8D] hover:text-[#F02D65] hover:border-[#FFB3C9]'
+              }`}
+            >
+              <Heart className={`h-4 w-4 ${isLiked ? 'fill-current' : ''}`} />
+            </button>
+          )}
           {onToggleSave && (
             <button
               type="button"
@@ -266,8 +291,8 @@ export default function PlaceCard({
               title={isSaved ? 'Salvo no meu roteiro' : 'Salvar no meu roteiro'}
               className={`flex h-9 w-9 items-center justify-center rounded-full border transition-all cursor-pointer ${
                 isSaved
-                  ? 'bg-[#FFE8F0] border-[#FFB3C9] text-[#F02D65]'
-                  : 'bg-white border-[#DCE8F8] text-[#526B8D] hover:text-[#F02D65] hover:border-[#FFB3C9]'
+                  ? 'bg-[#E5F1FF] border-[#B8D7FF] text-[#0070F3]'
+                  : 'bg-white border-[#DCE8F8] text-[#526B8D] hover:text-[#0070F3] hover:border-[#B8D7FF]'
               }`}
             >
               <Bookmark className={`h-4 w-4 ${isSaved ? 'fill-current' : ''}`} />
@@ -319,26 +344,44 @@ export default function PlaceCard({
 
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-linear-to-t from-[#0B1F3A]/60 to-transparent" />
 
-        {/* Vibe badge superior esquerda */}
-        {(place.vibe || place.priceLevel) && (
-          <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
-            {place.vibe && (
-              <span className="inline-flex items-center rounded-full bg-white/94 backdrop-blur-sm px-2.5 py-1 text-[11px] font-bold text-[#0B1F3A] shadow-sm">
-                {place.vibe}
-              </span>
-            )}
-            {place.priceLevel && (
-              <span className="inline-flex items-center rounded-full bg-[#0B1F3A]/82 backdrop-blur-sm px-2.5 py-1 text-[11px] font-bold text-[#FFD57E] shadow-sm">
-                {place.priceLevel}
-              </span>
-            )}
-          </div>
-        )}
+        {/* Badges superiores: Fase do Sol (Mirantes) / Vibe / Preço */}
+        <div className="absolute top-3 left-3 right-3 flex flex-wrap items-center gap-1.5">
+          {place.sunPhase && (
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold shadow-sm ${
+                place.sunPhase === 'Nascer do sol'
+                  ? 'bg-[#FF9F1C] text-[#0B1F3A]'
+                  : place.sunPhase === 'Pôr do sol'
+                    ? 'bg-linear-to-r from-[#FF5D22] to-[#F02D65] text-white'
+                    : 'bg-linear-to-r from-[#FF9F1C] to-[#FF5D22] text-white'
+              }`}
+            >
+              {place.sunPhase === 'Nascer do sol' ? (
+                <Sunrise className="h-3.5 w-3.5" />
+              ) : (
+                <Sunset className="h-3.5 w-3.5" />
+              )}
+              <span>{place.sunPhase}</span>
+            </span>
+          )}
+          {place.vibe && (
+            <span className="inline-flex items-center rounded-full bg-white/94 backdrop-blur-sm px-2.5 py-1 text-[11px] font-bold text-[#0B1F3A] shadow-sm">
+              {place.vibe}
+            </span>
+          )}
+          {place.priceLevel && (
+            <span className="inline-flex items-center rounded-full bg-[#0B1F3A]/82 backdrop-blur-sm px-2.5 py-1 text-[11px] font-bold text-[#FFD57E] shadow-sm">
+              {place.priceLevel}
+            </span>
+          )}
+        </div>
 
         {/* Chips flutuantes inferiores sobre a foto */}
         <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2">
           {weather.data ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0B1F3A]/80 backdrop-blur-sm px-2.5 py-1 text-[11px] font-semibold text-white">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#0B1F3A]/82 backdrop-blur-sm px-2.5 py-1 text-[11px] font-semibold text-white">
+              <span className="font-bold">{weather.data.temperature}°C</span>
+              <span>·</span>
               <span>{weather.data.weatherLabel}</span>
               <span>·</span>
               <span className="inline-flex items-center gap-0.5 tabular-nums">
@@ -425,11 +468,17 @@ export default function PlaceCard({
         </a>
       </div>
 
-      {/* 4. Legenda + Mais informações práticas */}
+      {/* 4. Legenda estilo post humano de Instagram + detalhes */}
       <div className="px-4 pt-2 pb-4 space-y-2.5">
-        <p className="text-[13.5px] leading-relaxed text-[#0B1F3A]">
-          <span className="font-bold mr-1.5">{place.name}</span>
-          <span className="text-[#243E63]">{place.summary}</span>
+        {place.postHook && (
+          <p className="text-[14px] font-bold leading-snug text-[#0B1F3A]">
+            {place.postHook}
+          </p>
+        )}
+
+        <p className="text-[13.5px] leading-relaxed text-[#243E63]">
+          {!place.postHook && <span className="font-bold text-[#0B1F3A] mr-1.5">{place.name}</span>}
+          {place.summary}
         </p>
 
         {wiki.summary && !place.summary?.includes(wiki.summary.slice(0, 28)) && (
@@ -453,8 +502,17 @@ export default function PlaceCard({
           </div>
         )}
 
-        {/* Bloco rico de informações práticas: vento/mar, melhor horário, acesso */}
+        {/* Bloco rico de informações práticas */}
         <div className="rounded-2xl bg-[#F3F8FF] border border-[#DCE8F8] p-3 space-y-1.5 text-xs">
+          {place.sunPhase && weather.data?.sunrise && weather.data?.sunset && (
+            <p className="flex items-start gap-2 text-[#C2410C] font-bold">
+              <Sunrise className="h-3.5 w-3.5 shrink-0 mt-0.5 text-[#FF6B2B]" />
+              <span>
+                Hoje na Ilha: Nascer do sol {weather.data.sunrise} · Pôr do sol{' '}
+                {weather.data.sunset}
+              </span>
+            </p>
+          )}
           {windAdvice && (
             <p className="flex items-start gap-2 text-[#0B1F3A] font-medium">
               <Wind className="h-3.5 w-3.5 shrink-0 mt-0.5 text-[#00B8A9]" />

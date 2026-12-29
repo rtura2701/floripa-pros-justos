@@ -20,13 +20,31 @@ export const CATEGORIES = {
     textColor: '#0068A8',
     borderColor: '#9ED8FF',
   },
+  mirantes: {
+    id: 'mirantes',
+    label: 'Mirantes',
+    singular: 'Mirante',
+    color: '#FF6B2B',
+    bgSoft: '#FFF0E6',
+    textColor: '#C2410C',
+    borderColor: '#FFC5A8',
+  },
+  cultura: {
+    id: 'cultura',
+    label: 'Parques & Cultura',
+    singular: 'Parque & Cultura',
+    color: '#2563EB',
+    bgSoft: '#E8F0FF',
+    textColor: '#1947B8',
+    borderColor: '#B4CDFF',
+  },
   gastronomia: {
     id: 'gastronomia',
     label: 'Gastronomia',
     singular: 'Gastronomia',
-    color: '#FF5D22',
+    color: '#E85D04',
     bgSoft: '#FFF0E8',
-    textColor: '#C43D0C',
+    textColor: '#B84300',
     borderColor: '#FFC4AC',
   },
   cafe: {
@@ -47,15 +65,6 @@ export const CATEGORIES = {
     textColor: '#B51746',
     borderColor: '#FFB3C9',
   },
-  cultura: {
-    id: 'cultura',
-    label: 'Pôr do Sol',
-    singular: 'Cultura & Mirante',
-    color: '#2563EB',
-    bgSoft: '#E8F0FF',
-    textColor: '#1947B8',
-    borderColor: '#B4CDFF',
-  },
   feirinha: {
     id: 'feirinha',
     label: 'Feirinha',
@@ -67,7 +76,7 @@ export const CATEGORIES = {
   },
   outdoor: {
     id: 'outdoor',
-    label: 'Outdoor',
+    label: 'Trilhas',
     singular: 'Trilha & Natureza',
     color: '#00A878',
     bgSoft: '#E2F8F0',
@@ -78,12 +87,13 @@ export const CATEGORIES = {
 
 export const FILTER_CHIPS = [
   { id: 'praia', label: 'Praias' },
+  { id: 'mirantes', label: 'Mirantes' },
+  { id: 'cultura', label: 'Parques & Cultura' },
+  { id: 'feirinha', label: 'Feirinha' },
   { id: 'gastronomia', label: 'Gastronomia' },
   { id: 'cafe', label: 'Café' },
   { id: 'bar_samba', label: 'Bar & Samba' },
-  { id: 'cultura', label: 'Pôr do Sol' },
-  { id: 'feirinha', label: 'Feirinha' },
-  { id: 'outdoor', label: 'Outdoor' },
+  { id: 'outdoor', label: 'Trilhas' },
   { id: 'perto', label: 'Perto de mim' },
   { id: 'salvos', label: 'Salvos' },
 ]
@@ -136,6 +146,15 @@ export function formatDistance(km) {
 
 export function normalizeCategory(raw) {
   const text = (raw || '').toLowerCase().trim()
+  if (
+    text.includes('mirante') ||
+    text.includes('nascer') ||
+    text.includes('pôr do sol') ||
+    text.includes('por do sol') ||
+    text.includes('viewpoint')
+  ) {
+    return 'mirantes'
+  }
   if (text.includes('praia') || text.includes('beach')) return 'praia'
   if (
     text.includes('gastron') ||
@@ -164,8 +183,8 @@ export function normalizeCategory(raw) {
   }
   if (
     text.includes('cultur') ||
-    text.includes('pôr do sol') ||
-    text.includes('por do sol') ||
+    text.includes('parque') ||
+    text.includes('jardim') ||
     text.includes('museu') ||
     text.includes('forte') ||
     text.includes('fortalez') ||
@@ -186,10 +205,9 @@ export function normalizeCategory(raw) {
   if (
     text.includes('outdoor') ||
     text.includes('trilha') ||
-    text.includes('mirante') ||
-    text.includes('parque') ||
     text.includes('cachoeira') ||
-    text.includes('duna')
+    text.includes('duna') ||
+    text.includes('lagoa do peri')
   ) {
     return 'outdoor'
   }

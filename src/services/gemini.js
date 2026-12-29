@@ -7,6 +7,8 @@ import {
 
 export const GEMINI_STORAGE_KEY = 'ilhaguia_gemini_key'
 
+const FLASH_MODELS = ['gemini-3.8-flash', 'gemini-helium', 'gemini-2.5-flash']
+
 export function getStoredGeminiKey() {
   try {
     const local = localStorage.getItem(GEMINI_STORAGE_KEY)?.trim()
@@ -38,11 +40,10 @@ export async function testGeminiKey(candidateKey) {
     return { ok: false, message: 'Cole uma chave da Gemini API antes de testar.' }
   }
 
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-    key
-  )}`
-
-  const runProbe = async (withSearch) => {
+  const runProbe = async (model, withSearch) => {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+      key
+    )}`
     const body = {
       contents: [{ role: 'user', parts: [{ text: 'Responda apenas: OK' }] }],
       generationConfig: { temperature: 0 },
@@ -50,41 +51,52 @@ export async function testGeminiKey(candidateKey) {
     if (withSearch) {
       body.tools = [{ google_search: {} }]
     }
-    const res = await fetch(endpoint, {
+    return fetch(endpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     })
-    return res
   }
 
   try {
-    const searchRes = await runProbe(true)
-    if (searchRes.ok) {
-      return {
-        ok: true,
-        searchSupported: true,
-        message: 'Tudo certo! Agente Gemini + Pesquisa Google ao vivo ativos.',
+    for (const model of FLASH_MODELS) {
+      const searchRes = await runProbe(model, true)
+      if (searchRes.ok) {
+        return {
+          ok: true,
+          searchSupported: true,
+          message: `Tudo certo! Agente (${model}) + Pesquisa Google ao vivo ativos.`,
+        }
+      }
+
+      if (searchRes.status === 401 || searchRes.status === 403) {
+        return { ok: false, message: 'Chave inválida ou sem permissão no Google AI Studio.' }
+      }
+
+      if (searchRes.status === 404) {
+        continue
+      }
+
+      const plainRes = await runProbe(model, false)
+      if (plainRes.ok) {
+        return {
+          ok: true,
+          searchSupported: false,
+          message: `Chave válida (${model})! Agente Gemini ativo.`,
+        }
+      }
+      if (plainRes.status !== 404) {
+        const errJson = await plainRes.json().catch(() => ({}))
+        return {
+          ok: false,
+          message: errJson?.error?.message || `Erro ao validar chave (HTTP ${plainRes.status}).`,
+        }
       }
     }
 
-    if (searchRes.status === 401 || searchRes.status === 403) {
-      return { ok: false, message: 'Chave inválida ou sem permissão no Google AI Studio.' }
-    }
-
-    const plainRes = await runProbe(false)
-    if (plainRes.ok) {
-      return {
-        ok: true,
-        searchSupported: false,
-        message: 'Chave válida! Agente Gemini ativo (sem busca web neste projeto).',
-      }
-    }
-
-    const errJson = await plainRes.json().catch(() => ({}))
     return {
       ok: false,
-      message: errJson?.error?.message || `Erro ao validar chave (HTTP ${plainRes.status}).`,
+      message: 'Nenhum modelo Flash compatível encontrado para esta chave.',
     }
   } catch {
     return {
@@ -107,7 +119,7 @@ REGRAS GEOGRÁFICAS RÍGIDAS:
   "places": [
     {
       "name": "Nome real e preciso do local na Ilha",
-      "category": "praia" | "gastronomia" | "cafe" | "bar_samba" | "cultura" | "feirinha" | "outdoor",
+      "category": "praia" | "mirantes" | "cultura" | "gastronomia" | "cafe" | "bar_samba" | "feirinha" | "outdoor",
       "region": "Norte" | "Sul" | "Leste" | "Centro/Lagoa",
       "vibe": "Frase curta de estilo (ex: Ostras & Pôr do Sol)",
       "priceLevel": "Gratuito" | "$–$$" | "$$–$$$",
@@ -137,7 +149,7 @@ function extractJsonFromText(rawText) {
     if (firstBrace >= 0 && lastBrace > firstBrace) {
       return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1))
     }
-    throw new Error('Não foi possível interpretar a resposta estruturada da IA.')
+    throw new Error('PARSE_FAILED')
   }
 }
 
@@ -241,9 +253,23 @@ async function callGeminiModel({
       throw new Error('A Gemini API retornou uma resposta vazia.')
     }
 
-    const parsed = extractJsonFromText(rawText)
     const sources = extractGroundingSources(candidate)
-    return { parsed, sources, grounded: useSearchGrounding && sources.length > 0 }
+    try {
+      const parsed = extractJsonFromText(rawText)
+      return { parsed, sources, grounded: useSearchGrounding && sources.length > 0 }
+    } catch {
+      // Se grounding retornou texto puro sem JSON, preserva resposta e tenta enriquecer ou exibe diretamente
+      return {
+        parsed: {
+          outOfIsland: false,
+          reply: rawText,
+          places: [],
+        },
+        sources,
+        grounded: useSearchGrounding && sources.length > 0,
+        needsStructuredFallback: useSearchGrounding,
+      }
+    }
   } finally {
     clearTimeout(timeout)
   }
@@ -260,59 +286,85 @@ export async function askGeminiAssistant(
 
   const contextText = buildRealtimeContext(userLocation, islandWeather)
 
-  let response
-  try {
-    if (liveWebSearch) {
-      try {
-        response = await callGeminiModel({
-          model: 'gemini-2.5-flash',
-          apiKey: key,
-          userPrompt,
-          contextText,
-          useSearchGrounding: true,
-        })
-      } catch (groundingErr) {
-        // Se grounding não for permitido ou retornar formato inválido, faz fallback imediato para JSON estruturado
-        if (groundingErr.status === 401 || groundingErr.status === 403) {
-          throw groundingErr
+  let response = null
+  let lastError = null
+
+  for (const model of FLASH_MODELS) {
+    try {
+      if (liveWebSearch) {
+        try {
+          const res = await callGeminiModel({
+            model,
+            apiKey: key,
+            userPrompt,
+            contextText,
+            useSearchGrounding: true,
+          })
+
+          // Se o grounding veio em texto puro sem cards, busca estrutura em JSON mantendo as fontes da web
+          if (res.needsStructuredFallback) {
+            const structured = await callGeminiModel({
+              model,
+              apiKey: key,
+              userPrompt: `${userPrompt}\n\nConsidere também estas informações recentes:\n${res.parsed.reply}`,
+              contextText,
+              useSearchGrounding: false,
+            })
+            response = {
+              parsed: structured.parsed,
+              sources: res.sources,
+              grounded: res.grounded,
+            }
+          } else {
+            response = res
+          }
+          break
+        } catch (groundingErr) {
+          if (groundingErr.status === 401 || groundingErr.status === 403 || groundingErr.status === 404) {
+            throw groundingErr
+          }
+          response = await callGeminiModel({
+            model,
+            apiKey: key,
+            userPrompt,
+            contextText,
+            useSearchGrounding: false,
+          })
+          break
         }
+      } else {
         response = await callGeminiModel({
-          model: 'gemini-2.5-flash',
+          model,
           apiKey: key,
           userPrompt,
           contextText,
           useSearchGrounding: false,
         })
+        break
       }
-    } else {
-      response = await callGeminiModel({
-        model: 'gemini-2.5-flash',
-        apiKey: key,
-        userPrompt,
-        contextText,
-        useSearchGrounding: false,
-      })
+    } catch (err) {
+      lastError = err
+      if (err.status === 404) {
+        continue
+      }
+      break
     }
-  } catch (err) {
-    if (err.status === 404) {
-      response = await callGeminiModel({
-        model: 'gemini-2.0-flash',
-        apiKey: key,
-        userPrompt,
-        contextText,
-        useSearchGrounding: false,
-      })
-    } else if (err.status === 400 || err.status === 401 || err.status === 403) {
+  }
+
+  if (!response) {
+    const err = lastError || new Error('Erro desconhecido na Gemini API')
+    if (err.status === 400 || err.status === 401 || err.status === 403) {
       throw new Error('Chave da Gemini API inválida ou sem permissão. Verifique em Configurações.')
-    } else if (err.status === 429) {
+    }
+    if (err.status === 429) {
       throw new Error(
         'Limite gratuito da Gemini API atingido agora. Aguarde alguns segundos ou use as categorias do app.'
       )
-    } else if (err.name === 'AbortError') {
-      throw new Error('Tempo limite excedido ao consultar a Gemini API.')
-    } else {
-      throw new Error(`Não foi possível consultar a Gemini API: ${err.message}`)
     }
+    if (err.name === 'AbortError') {
+      throw new Error('Tempo limite excedido ao consultar a Gemini API.')
+    }
+    throw new Error(`Não foi possível consultar a Gemini API: ${err.message}`)
   }
 
   const { parsed, sources, grounded } = response

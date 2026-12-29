@@ -18,10 +18,11 @@ import {
 import { fetchLocalWeather } from './services/weather'
 
 const SAVED_STORAGE_KEY = 'floripa_pros_justos_saved'
+const LIKED_STORAGE_KEY = 'floripa_pros_justos_liked'
 
-function loadSavedPlaces() {
+function loadJsonArray(key) {
   try {
-    const raw = localStorage.getItem(SAVED_STORAGE_KEY)
+    const raw = localStorage.getItem(key)
     if (!raw) return []
     const parsed = JSON.parse(raw)
     return Array.isArray(parsed) ? parsed : []
@@ -32,9 +33,11 @@ function loadSavedPlaces() {
 
 export default function App() {
   const [places, setPlaces] = useState(() => getInitialIslandHighlights())
-  const [savedPlaces, setSavedPlaces] = useState(() => loadSavedPlaces())
+  const [savedPlaces, setSavedPlaces] = useState(() => loadJsonArray(SAVED_STORAGE_KEY))
+  const [likedIdsList, setLikedIdsList] = useState(() => loadJsonArray(LIKED_STORAGE_KEY))
   const [selectedPlace, setSelectedPlace] = useState(null)
   const [activeCategory, setActiveCategory] = useState(null)
+  const [sunFilter, setSunFilter] = useState('all') // 'all' | 'sunrise' | 'sunset'
 
   const [activeStory, setActiveStory] = useState(null)
   const [seenStoryIds, setSeenStoryIds] = useState(() => new Set())
@@ -64,6 +67,17 @@ export default function App() {
   const searchDebounceRef = useRef(null)
 
   const savedIds = useMemo(() => new Set(savedPlaces.map((p) => p.id)), [savedPlaces])
+  const likedIds = useMemo(() => new Set(likedIdsList), [likedIdsList])
+
+  const displayedPlaces = useMemo(() => {
+    if (activeCategory !== 'mirantes' || sunFilter === 'all') return places
+    return places.filter((p) => {
+      const phase = (p.sunPhase || '').toLowerCase()
+      if (sunFilter === 'sunrise') return phase.includes('nascer')
+      if (sunFilter === 'sunset') return phase.includes('pôr')
+      return true
+    })
+  }, [places, activeCategory, sunFilter])
 
   const showToast = useCallback((msg) => {
     setToastMsg(msg)
@@ -91,6 +105,19 @@ export default function App() {
     },
     [activeCategory, showToast]
   )
+
+  const handleToggleLike = useCallback((place) => {
+    setLikedIdsList((prev) => {
+      const exists = prev.includes(place.id)
+      const next = exists ? prev.filter((id) => id !== place.id) : [place.id, ...prev]
+      try {
+        localStorage.setItem(LIKED_STORAGE_KEY, JSON.stringify(next))
+      } catch {
+        // ignore
+      }
+      return next
+    })
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -156,6 +183,7 @@ export default function App() {
   const handleSelectCategory = useCallback(
     async (categoryId) => {
       setActiveCategory(categoryId)
+      setSunFilter('all')
       setError('')
       setOutOfIsland(false)
       setAssistantReply('')
@@ -198,6 +226,7 @@ export default function App() {
       if (!clean) return
 
       setActiveCategory(null)
+      setSunFilter('all')
       setError('')
       setOutOfIsland(false)
       setAssistantReply('')
@@ -233,7 +262,7 @@ export default function App() {
             setOutOfIsland(true)
             setPlaces([])
             setAssistantReply(
-              'O Floripa pros Justos é focado exclusivamente na Ilha de Santa Catarina (Florianópolis). Tente buscar uma praia, café ou bairro dentro da Ilha!'
+              'O Floripa pros Justos é focado exclusivamente na Ilha de Santa Catarina (Florianópolis). Tente buscar uma praia, mirante, café ou bairro dentro da Ilha!'
             )
           } else {
             setPlaces(osmRes.places)
@@ -287,7 +316,7 @@ export default function App() {
     })
   }, [])
 
-  const activeMapCard = selectedPlace || places[0] || null
+  const activeMapCard = selectedPlace || displayedPlaces[0] || null
 
   return (
     <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[#F3F8FF]">
@@ -306,6 +335,9 @@ export default function App() {
           mobileView={mobileView}
           activeCategory={activeCategory}
           onSelectCategory={handleSelectCategory}
+          sunFilter={sunFilter}
+          onChangeSunFilter={setSunFilter}
+          islandWeather={islandWeather}
           seenStoryIds={seenStoryIds}
           onOpenStory={handleOpenStory}
           query={query}
@@ -320,10 +352,12 @@ export default function App() {
           hasGeminiKey={hasGeminiKey}
           liveWebSearch={liveWebSearch}
           onToggleLiveWebSearch={() => setLiveWebSearch((v) => !v)}
-          places={places}
+          places={displayedPlaces}
           selectedPlace={selectedPlace}
           savedIds={savedIds}
+          likedIds={likedIds}
           onToggleSave={handleToggleSave}
+          onToggleLike={handleToggleLike}
           onSelectPlace={handleSelectPlace}
           onViewOnMap={handleViewOnMap}
           userLocation={userLocation}
@@ -331,7 +365,7 @@ export default function App() {
           onOpenSettings={() => setSettingsOpen(true)}
         />
 
-        {/* Mapa + Chips Flutuantes (mantém dimensões reais no mobile para evitar bug de resize do Leaflet) */}
+        {/* Mapa + Chips Flutuantes */}
         <section
           className={`
             ${
@@ -355,7 +389,7 @@ export default function App() {
           </div>
 
           <MapView
-            places={places}
+            places={displayedPlaces}
             selectedPlace={selectedPlace}
             onSelectPlace={handleSelectPlace}
             userLocation={userLocation}
@@ -372,7 +406,9 @@ export default function App() {
                 place={activeMapCard}
                 isSelected={true}
                 isSaved={savedIds.has(activeMapCard.id)}
+                isLiked={likedIds.has(activeMapCard.id)}
                 onToggleSave={handleToggleSave}
+                onToggleLike={handleToggleLike}
                 userLocation={userLocation}
                 onSelect={() => setMobileView('feed')}
                 compact={true}
@@ -390,8 +426,8 @@ export default function App() {
           </div>
         )}
 
-        {/* Alternador flutuante Mobile: Feed | Mapa */}
-        <div className="lg:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[600]">
+        {/* Alternador flutuante Mobile: Feed | Mapa (à esquerda para não colidir com badge no canto direito) */}
+        <div className="lg:hidden fixed bottom-4 left-3.5 z-[600]">
           <div
             className="flex items-center gap-1 rounded-full bg-[#0B1F3A]/95 backdrop-blur-md p-1 shadow-[0_10px_28px_-6px_rgba(0,112,243,0.4)] border border-white/15"
             role="tablist"
@@ -408,7 +444,7 @@ export default function App() {
             >
               <LayoutGrid className="h-3.5 w-3.5" />
               <span>Feed</span>
-              {places.length > 0 && (
+              {displayedPlaces.length > 0 && (
                 <span
                   className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
                     mobileView === 'feed'
@@ -416,7 +452,7 @@ export default function App() {
                       : 'bg-white/15 text-white'
                   }`}
                 >
-                  {places.length}
+                  {displayedPlaces.length}
                 </span>
               )}
             </button>

@@ -15,58 +15,310 @@ const QUERY_CACHE = new Map()
 const CACHE_TTL_MS = 5 * 60 * 1000
 const BBOX = `${ISLAND_BOUNDS.minLat},${ISLAND_BOUNDS.minLon},${ISLAND_BOUNDS.maxLat},${ISLAND_BOUNDS.maxLon}`
 
+export const CURATED_MIRANTES = [
+  {
+    id: 'mir-sambaqui',
+    name: 'Trapiche da Ponta do Sambaqui',
+    category: 'mirantes',
+    sunPhase: 'Pôr do sol',
+    lat: -27.4932,
+    lon: -48.5303,
+    authorTag: 'Dica de morador · Norte',
+    postHook: 'Quer ver um pôr do sol lindo sem a muvuca de Santo Antônio?',
+    vibe: 'Pôr do Sol na Vila de Pescadores',
+    priceLevel: 'Gratuito',
+    highlights: ['Trapiche de madeira', 'Bem tranquilo', 'Vila açoriana', 'Ótimo com canga'],
+    accessTip: 'Fica a 5 min depois de Santo Antônio de Lisboa. Dá pra ir caminhando pela orla.',
+    summary:
+      'Todo mundo para em Santo Antônio (que também é incrível), mas se você seguir mais 5 minutinhos até a ponta do Sambaqui pega o mesmo pôr do sol na Baía Norte com barquinhos de pesca e silêncio.',
+    bestTime: 'Chegue 30 min antes do pôr do sol para pegar lugar no trapiche.',
+  },
+  {
+    id: 'mir-santo-antonio',
+    name: 'Orla de Santo Antônio de Lisboa',
+    category: 'mirantes',
+    sunPhase: 'Pôr do sol',
+    lat: -27.5089,
+    lon: -48.5186,
+    authorTag: 'Clássico da Ilha · Norte',
+    postHook: 'Pôr do sol clássico com ostras e a ponte lá no fundo?',
+    vibe: 'Pôr do Sol & Baía Norte',
+    priceLevel: 'Gratuito',
+    highlights: ['Rua Cônego Serpa', 'Bares na calçada', 'Vista Ponte Hercílio Luz'],
+    accessTip: 'Vindo pela SC-401, estacione nas travessas antes da rua principal no fim de tarde.',
+    summary:
+      'O sol cai direto na água em frente às casinhas açorianas coloridas. Dá para assistir sentado na mureta da praia ou tomando uma gelada nos decks.',
+    bestTime: 'Entre 17h30 e 19h30.',
+  },
+  {
+    id: 'mir-morro-cruz',
+    name: 'Mirante do Morro da Cruz',
+    category: 'mirantes',
+    sunPhase: 'Pôr do sol',
+    lat: -27.5892,
+    lon: -48.5364,
+    authorTag: 'Vista 360° · Centro',
+    postHook: 'Quer enxergar a Ilha inteira de cima sem pagar ingresso?',
+    vibe: 'Panorâmica 360° das Duas Baías',
+    priceLevel: 'Gratuito',
+    highlights: ['Vista das pontes', 'Baía Norte e Sul', 'Fácil de carro/Uber'],
+    accessTip: 'Suba de carro ou app pela Av. do Antão. Venta bastante lá em cima, leve um casaco leve.',
+    summary:
+      'Lá de cima você entende o desenho de Florianópolis inteira: vê a Ponte Hercílio Luz, a Beira-Mar, o Continente e até a Lagoa. O final de tarde acende as luzes da cidade.',
+    bestTime: 'Fim de tarde até anoitecer (evite horários desertos tarde da noite).',
+  },
+  {
+    id: 'mir-aranhas',
+    name: 'Mirante do Morro das Aranhas (Santinho)',
+    category: 'mirantes',
+    sunPhase: 'Nascer do sol',
+    lat: -27.4682,
+    lon: -48.3746,
+    authorTag: 'Madrugadores · Leste/Norte',
+    postHook: 'Quer ver o sol nascendo direto do mar com visual de cinema?',
+    vibe: 'Nascer do Sol no Oceano',
+    priceLevel: 'Gratuito',
+    highlights: ['Trilha curta (20 min)', 'Inscrições rupestres perto', 'Vista Moçambique'],
+    accessTip: 'Início no canto direito da Praia do Santinho. Vá de tênis e lanterna do celular se sair ainda no escuro.',
+    summary:
+      'Subida rápida que recompensa muito: de um lado toda a Praia do Santinho e Ingleses; do outro a imensidão reta da Praia de Moçambique recebendo os primeiros raios de sol.',
+    bestTime: 'Comece a subir 30 min antes do nascer do sol.',
+  },
+  {
+    id: 'mir-boa-vista-barra',
+    name: 'Mirante da Barra da Lagoa (Piscinas Naturais)',
+    category: 'mirantes',
+    sunPhase: 'Nascer do sol',
+    lat: -27.5754,
+    lon: -48.4202,
+    authorTag: 'Achado do Leste · Barra',
+    postHook: 'Nascer do sol com água verde-esmeralda logo abaixo?',
+    vibe: 'Nascer do Sol & Costão',
+    priceLevel: 'Gratuito',
+    highlights: ['Passa pela ponte pênsil', 'Farol da Barra', 'Piscinas naturais'],
+    accessTip: 'Atravesse a ponte pênsil da Barra da Lagoa e siga a trilha bem marcada à direita.',
+    summary:
+      'Mesmo antes de descer para as Piscinas Naturais, o alto do costão dá uma vista limpa do horizonte leste. Depois que o sol nasce, já dá para dar o primeiro mergulho nas piscinas.',
+    bestTime: 'Nascer do sol até 8h30 (mar calmo e quase sem gente).',
+  },
+  {
+    id: 'mir-morro-lagoa',
+    name: 'Mirante Manoel de Menezes (Morro da Lagoa)',
+    category: 'mirantes',
+    sunPhase: 'Nascer & Pôr do sol',
+    lat: -27.6054,
+    lon: -48.4778,
+    authorTag: 'Parada clássica · Lagoa',
+    postHook: 'Café na mão e vista panorâmica pra Lagoa e Dunas?',
+    vibe: 'Vista 180° Lagoa & Dunas',
+    priceLevel: 'Gratuito',
+    highlights: ['Deck de madeira', 'Acesso direto de carro', 'Foto clássica'],
+    accessTip: 'Na descida do Morro da Lagoa (SC-404). Tem pequeno recuo para parar.',
+    summary:
+      'De manhã o sol nasce na direção do mar iluminando as dunas da Joaquina; no fim da tarde a luz dourada pega toda a Lagoa da Conceição e o Canto da Lagoa.',
+    bestTime: 'Manhã cedinho (luz frontal) ou pôr do sol.',
+  },
+  {
+    id: 'mir-lampiao',
+    name: 'Mirante do Morro do Lampião (Campeche)',
+    category: 'mirantes',
+    sunPhase: 'Nascer & Pôr do sol',
+    lat: -27.6744,
+    lon: -48.5008,
+    authorTag: 'Trilha local · Sul',
+    postHook: 'Quer uma vista 360° do Sul e da Ilha do Campeche?',
+    vibe: 'Nascer & Pôr do Sol no Sul',
+    priceLevel: 'Gratuito',
+    highlights: ['Trilha ~25 min', 'Vista Ilha do Campeche', 'Vista Baía Sul'],
+    accessTip: 'Subida pelo bairro Campeche (Rua do Gramal). Trilha íngreme no trecho final — use tênis.',
+    summary:
+      'Um dos segredos mais legais do Sul: do alto você vê tanto o sol nascendo atrás da Ilha do Campeche quanto se pondo sobre a Baía Sul.',
+    bestTime: 'Nascer do sol ou entre 17h e 18h45.',
+  },
+  {
+    id: 'mir-hercilio-luz',
+    name: 'Parque da Luz & Ponte Hercílio Luz',
+    category: 'mirantes',
+    sunPhase: 'Pôr do sol',
+    lat: -27.5938,
+    lon: -48.5646,
+    authorTag: 'Urbano & Raiz · Centro',
+    postHook: 'Quer assistir ao pôr do sol caminhando na ponte mais icônica?',
+    vibe: 'Pôr do Sol na Ponte Histórica',
+    priceLevel: 'Gratuito',
+    highlights: ['Passarela de pedestres', 'Parque verde junto', 'Iluminação noturna'],
+    accessTip: 'Chegue pela Rua Felipe Schmidt ou Parque da Luz no Centro.',
+    summary:
+      'Dá para estender a canga no gramado do Parque da Luz ou atravessar a passarela da ponte quando o céu fica laranja atrás dos morros do Continente.',
+    bestTime: '17h30 às 19h30 para pegar o entardecer e a ponte acendendo.',
+  },
+  {
+    id: 'mir-ribeirao',
+    name: 'Trapiche do Ribeirão da Ilha',
+    category: 'mirantes',
+    sunPhase: 'Pôr do sol',
+    lat: -27.7176,
+    lon: -48.5637,
+    authorTag: 'Sul Raiz · Ribeirão',
+    postHook: 'Pôr do sol tranquilo com som de água mansa e ostras?',
+    vibe: 'Pôr do Sol na Baía Sul',
+    priceLevel: 'Gratuito',
+    highlights: ['Decks & trapiche', 'Igreja histórica', 'Fazendas de ostras'],
+    accessTip: 'Siga pela Rod. Baldicero Filomeno até a Freguesia do Ribeirão.',
+    summary:
+      'A água da Baía Sul parece um espelho no fim da tarde. Mesmo sem sentar em restaurante, o trapiche e a pracinha da igreja rendem um fim de dia inesquecível.',
+    bestTime: 'Final da tarde (17h30–19h).',
+  },
+  {
+    id: 'mir-mole-galheta',
+    name: 'Mirante da Praia Mole / Ponta da Galheta',
+    category: 'mirantes',
+    sunPhase: 'Nascer do sol',
+    lat: -27.5985,
+    lon: -48.4282,
+    authorTag: 'Surf & Sol · Leste',
+    postHook: 'Onde o sol nasce primeiro e pega os surfistas na água?',
+    vibe: 'Nascer do Sol no Costão Leste',
+    priceLevel: 'Gratuito',
+    highlights: ['Trilha curta fácil', 'Vista Mole e Galheta', 'Clima de surf'],
+    accessTip: 'Pare no canto esquerdo da Praia Mole e suba pelo caminho do costão.',
+    summary:
+      'Logo acima do canto esquerdo da Praia Mole, o visual abre para todo o mar leste. Em manhãs limpas, o sol surge direto da linha do horizonte.',
+    bestTime: 'Ao amanhecer.',
+  },
+]
+
 const ISLAND_FALLBACK_SPOTS = [
+  CURATED_MIRANTES[0], // Trapiche do Sambaqui (Pôr do sol)
+  {
+    id: 'fb-lagoa-peri',
+    name: 'Parque Municipal da Lagoa do Peri',
+    category: 'cultura',
+    lat: -27.7279,
+    lon: -48.5108,
+    authorTag: 'Achado no Sul · Parque',
+    postHook: 'Quer água doce calma, sombra de árvores e fugir do mar agitado?',
+    vibe: 'Parque Ecológico & Lagoa de Água Doce',
+    priceLevel: 'Gratuito',
+    highlights: ['Água doce sem ondas', 'Sombra e mesas', 'Trilha da Cachoeira', 'Ideal com crianças'],
+    accessTip: 'Fica na Rod. Francisco Thomaz dos Santos (SC-406), entre Armação e Morro das Pedras. Chegue antes das 10h.',
+    summary:
+      'Maior lagoa de água doce da costa catarinense cercada de mata atlântica preservada. Dá para nadar tranquilo, fazer piquenique na sombra e ainda pegar a trilha leve até a cachoeira.',
+    bestTime: 'Manhã (8h30–12h) para estacionar fácil e pegar água parada.',
+  },
+  {
+    id: 'fb-barra-piscinas',
+    name: 'Piscinas Naturais da Barra da Lagoa',
+    category: 'outdoor',
+    lat: -27.5758,
+    lon: -48.4192,
+    authorTag: 'Dica de trilha · Leste',
+    postHook: 'Trilha curtinha de 20 min que termina em água transparente?',
+    vibe: 'Trilha Leve & Banho nas Pedras',
+    priceLevel: 'Gratuito',
+    highlights: ['Trilha ~20 min', 'Água cristalina', 'Vá de tênis/papete', 'Passa pelo Projeto Tamar perto'],
+    accessTip: 'Atravesse a ponte pênsil azul da Barra da Lagoa. Não vá de chinelo liso porque as pedras perto da água escorregam.',
+    summary:
+      'Caminhada gostosa beirando o canal e subindo o morrinho até piscinas formadas entre pedras vulcânicas. Em dias de mar calmo e sem vento sul, parece Caribe.',
+    bestTime: 'Manhã cedo (antes das 10h) com mar calmo.',
+  },
+  {
+    id: 'fb-feira-lagoa',
+    name: 'Feirinha da Lagoa (Praça Bento Silvério)',
+    category: 'feirinha',
+    lat: -27.6033,
+    lon: -48.4663,
+    authorTag: 'Rolê de fim de semana · Lagoa',
+    postHook: 'Procurando uma feirinha ao ar livre pra garimpar artesanato e comer algo?',
+    vibe: 'Feira Criativa & Música de Rua',
+    priceLevel: 'Gratuito (entrada)',
+    highlights: ['Artesanato local', 'Comidinhas & doces', 'Centrinho da Lagoa', 'Clima família/jovem'],
+    accessTip: 'Bem no miolo da Lagoa da Conceição; dá para ir a pé depois da praia.',
+    summary:
+      'As bancas tomam a pracinha com cerâmica, roupas autorais, bijuterias, comidinhas e música ao vivo por perto. Vale passar sem pressa no fim da tarde.',
+    bestTime: 'Sábados e domingos entre 15h30 e 21h.',
+  },
+  CURATED_MIRANTES[3], // Mirante do Morro das Aranhas (Nascer do sol)
+  {
+    id: 'fb-jardim-botanico',
+    name: 'Jardim Botânico de Florianópolis',
+    category: 'cultura',
+    lat: -27.5819,
+    lon: -48.5046,
+    authorTag: 'Parque pouco turístico · Itacorubi',
+    postHook: 'Sabia que Floripa tem um Jardim Botânico gratuito pra fazer piquenique?',
+    vibe: 'Parque Urbano, Trilhas Planas & Piquenique',
+    priceLevel: 'Gratuito',
+    highlights: ['Entrada grátis', 'Gramado enorme', 'Trilhas acessíveis', 'Estacionamento fácil'],
+    accessTip: 'Na Rod. Admar Gonzaga (Itacorubi), caminho pra Lagoa. Leve canga, água e repelente.',
+    summary:
+      'Pouco conhecido por quem vem só pra praia, é o parque favorito dos moradores para caminhar em trilha plana, ver capivaras/aves e estender uma toalha no gramado.',
+    bestTime: 'Manhã (8h–11h) ou fim de tarde (fecha no fim da tarde — confirme horário).',
+  },
   {
     id: 'fb-joaquina',
     name: 'Praia da Joaquina',
     category: 'praia',
     lat: -27.6295,
     lon: -48.4488,
+    authorTag: 'Clássica do Leste',
+    postHook: 'Quer onda forte, dunas gigantes e um visual aberto clássico?',
     vibe: 'Surf, Dunas & Mar Aberto',
     priceLevel: 'Gratuito',
     highlights: ['Surf clássico', 'Dunas ao lado', 'Restaurantes na orla', 'Estacionamento pago'],
-    accessTip: 'Acesso pela Av. das Rendeiras (Lagoa). Chegue antes das 9h30 em dias de sol.',
-    summary: 'Clássica do Leste com ondas fortes para surf, dunas famosas para sandboard e faixa de areia ampla.',
-    bestTime: 'Manhã cedo (7h–10h) ou fim de tarde para curtir as dunas.',
+    accessTip: 'Acesso pela Av. das Rendeiras. Se for em dia de sol cheio, chegue antes das 9h30 para não pegar fila na entrada.',
+    summary:
+      'Areia larga e fofa, mar de respeito e as dunas logo atrás para escorregar de sandboard ou subir no fim da tarde e ver a luz bater na Lagoa.',
+    bestTime: 'Manhã cedo (7h–10h) ou fim de tarde nas dunas.',
+  },
+  CURATED_MIRANTES[2], // Mirante do Morro da Cruz
+  {
+    id: 'fb-mercado-publico',
+    name: 'Mercado Público & Centro Leste',
+    category: 'bar_samba',
+    lat: -27.5975,
+    lon: -48.5529,
+    authorTag: 'Samba & Raiz · Centro',
+    postHook: 'Quer um rolê raiz de sábado com pastel de berbigão, chope e samba?',
+    vibe: 'Boemia Histórica & Música ao Vivo',
+    priceLevel: '$–$$',
+    highlights: ['Vão central animado', 'Pastel de berbigão', 'Feirinhas perto aos sábados', 'Fácil de Uber'],
+    accessTip: 'Nos fins de semana também rola movimento ótimo nas ruas Victor Meirelles e Tiradentes (Centro Leste), a 2 quadras dali.',
+    summary:
+      'Ponto de encontro de todas as tribos no Centro: de manhã tem feira/boxes tradicionais; no fim da tarde o vão central lota de mesas com chope e samba.',
+    bestTime: 'Sábado das 11h às 19h ou happy hour quinta/sexta.',
   },
   {
-    id: 'fb-campeche',
-    name: 'Praia do Campeche',
-    category: 'praia',
-    lat: -27.6798,
-    lon: -48.4776,
-    vibe: 'Mar Cristalino & Caminhada',
-    priceLevel: 'Gratuito',
-    highlights: ['Vista Ilha do Campeche', 'Faixa de areia longa', 'Esportes na areia'],
-    accessTip: 'Entradas principais pela Av. Pequeno Príncipe ou Riozinho.',
-    summary: 'Mar aberto azul-turquesa voltado para a Ilha do Campeche, ótima para caminhadas e banho quando o mar está calmo.',
-    bestTime: 'Manhã com vento fraco ou terral.',
+    id: 'fb-lagoa-cafe',
+    name: 'Centrinho da Lagoa & Beco dos Surfistas',
+    category: 'cafe',
+    lat: -27.6042,
+    lon: -48.4648,
+    authorTag: 'Cafés & Brunch · Lagoa',
+    postHook: 'Bateu vontade de um café especial passado na hora antes da praia?',
+    vibe: 'Cafeterias Autorais & Rua Charmosa',
+    priceLevel: '$–$$',
+    highlights: ['Cafés especiais', 'Brunch & pães', 'Lojinhas locais', 'Wi-Fi'],
+    accessTip: 'Explore a Rua Henrique Veras do Nascimento e travessas a pé.',
+    summary:
+      'Melhor concentração de cafeterias descoladas, padarias artesanais e açaí de verdade da Ilha. Bom tanto pra trabalhar no notebook quanto pra passar antes da Joaquina.',
+    bestTime: 'Manhã (8h–11h) ou café da tarde.',
   },
   {
-    id: 'fb-jurere',
-    name: 'Praia de Jurerê',
-    category: 'praia',
-    lat: -27.4384,
-    lon: -48.4987,
-    vibe: 'Águas Calmas & Estrutura',
+    id: 'fb-corrego-grande',
+    name: 'Parque Ecológico do Córrego Grande',
+    category: 'cultura',
+    lat: -27.5968,
+    lon: -48.5112,
+    authorTag: 'Natureza na cidade · Centro/Leste',
+    postHook: 'Quer caminhar no meio de árvores gigantes e ver jacaré-de-papo-amarelo?',
+    vibe: 'Trilha Urbana Sombreada & Lagos',
     priceLevel: 'Gratuito',
-    highlights: ['Mar tranquilo', 'Ideal para família', 'Beach clubs', 'Calçadão arborizado'],
-    accessTip: 'Acesso pela SC-401 e Rod. Jornalista Maurício Sirotsky Sobrinho.',
-    summary: 'Águas calmas e mais mornas no Norte da Ilha, perfeita para banho tranquilo, stand-up paddle e caminhada na orla.',
-    bestTime: 'Manhã até o pôr do sol.',
-  },
-  {
-    id: 'fb-mole',
-    name: 'Praia Mole',
-    category: 'praia',
-    lat: -27.6015,
-    lon: -48.4335,
-    vibe: 'Point Jovem, Surf & Morros',
-    priceLevel: 'Gratuito',
-    highlights: ['Visual dos morros', 'Quiosques animados', 'Acesso à Galheta'],
-    accessTip: 'Estacionamentos na rodovia logo acima da praia; ônibus direto da Lagoa.',
-    summary: 'Cercada por morros verdes no Leste da Ilha, reúne surfistas, quiosques com música e trilha leve para a Praia da Galheta.',
-    bestTime: 'Entre 9h e 16h.',
+    highlights: ['Trilha curta plana', 'Muita sombra', 'Lagos & aves', 'Playground'],
+    accessTip: 'Rua João Pio Duarte Silva, Córrego Grande (perto da UFSC).',
+    summary:
+      'Oásis super sombreado com trilhas de terra fáceis, lagos com tartarugas/jacarés e figueiras enormes. Ótima opção até em dias muito quentes ou nublados.',
+    bestTime: 'Manhã ou fim de tarde.',
   },
   {
     id: 'fb-ribeirao',
@@ -74,116 +326,15 @@ const ISLAND_FALLBACK_SPOTS = [
     category: 'gastronomia',
     lat: -27.7176,
     lon: -48.5637,
-    vibe: 'Ostras Frescas & História Açoriana',
+    authorTag: 'Gastronomia · Sul',
+    postHook: 'Quer comer ostras colhidas no dia com o pé quase dentro d’água?',
+    vibe: 'Ostras Frescas & Decks sobre o Mar',
     priceLevel: '$$–$$$',
-    highlights: ['Capital das Ostras', 'Decks sobre o mar', 'Casario histórico'],
-    accessTip: 'Rodovia Baldicero Filomeno ao sul da Ilha. Reserve no fim de semana.',
-    summary: 'Berço da maricultura em Floripa: decks sobre o mar tranquilo servindo ostras frescas, sequência de camarão e pôr do sol inesquecível.',
-    bestTime: 'Almoço tardio ou pôr do sol (16h30–19h).',
-  },
-  {
-    id: 'fb-ostradamus',
-    name: 'Santo Antônio de Lisboa (Rota Gastronômica)',
-    category: 'gastronomia',
-    lat: -27.5089,
-    lon: -48.5186,
-    vibe: 'Frutos do Mar & Pé na Areia',
-    priceLevel: '$$–$$$',
-    highlights: ['Ostras & moquecas', 'Mesas na calçada', 'Pôr do sol na baía'],
-    accessTip: 'Saída pela SC-401 sentido Norte. Estacionamento nas ruas internas.',
-    summary: 'Rua de pedras à beira-mar com restaurantes premiados de frutos do mar, cerveja gelada e vista direta para a Ponte Hercílio Luz ao longe.',
-    bestTime: 'Fim de tarde para emendar o pôr do sol com o jantar.',
-  },
-  {
-    id: 'fb-mercado-publico',
-    name: 'Mercado Público de Florianópolis',
-    category: 'bar_samba',
-    lat: -27.5975,
-    lon: -48.5529,
-    vibe: 'Boemia, Samba & Gastronomia',
-    priceLevel: '$–$$',
-    highlights: ['Vão central coberto', 'Pastel de berbigão', 'Música ao vivo', 'Fácil acesso'],
-    accessTip: 'No Centro histórico, ao lado do TICEN. Evite carro em horário comercial.',
-    summary: 'Coração cultural de Floripa com boxes tradicionais, chope artesanal, petiscos de frutos do mar e samba animado no vão central.',
-    bestTime: 'Almoço ou happy hour a partir das 17h (sexta e sábado lotam cedo).',
-  },
-  {
-    id: 'fb-lagoa-cafe',
-    name: 'Centrinho da Lagoa da Conceição',
-    category: 'cafe',
-    lat: -27.6042,
-    lon: -48.4648,
-    vibe: 'Cafés Especiais & Vibe Descolada',
-    priceLevel: '$–$$',
-    highlights: ['Cafés artesanais', 'Brunch & padarias', 'Wi-Fi', 'Arborizado'],
-    accessTip: 'Região central da Lagoa; fácil de explorar tudo a pé.',
-    summary: 'Polo acolhedor de cafeterias autorais, doces artesanais e brunchs no coração da Ilha, perfeito para começar o dia antes da praia.',
-    bestTime: 'Manhã (8h–11h) ou café da tarde (15h–18h).',
-  },
-  {
-    id: 'fb-ponte-hercilio',
-    name: 'Ponte Hercílio Luz & Parque da Luz',
-    category: 'cultura',
-    lat: -27.5938,
-    lon: -48.5646,
-    vibe: 'Cartão-Postal & Pôr do Sol',
-    priceLevel: 'Gratuito',
-    highlights: ['Passarela de pedestres', 'Vista da Baía', 'Parque arborizado'],
-    accessTip: 'Acesso a pé pela cabeceira insular no Centro.',
-    summary: 'Símbolo máximo de Florianópolis inaugurado em 1926, com passarela aberta para caminhada e vista panorâmica do pôr do sol na Baía.',
-    bestTime: 'Final da tarde (17h–19h) para ver a ponte iluminada.',
-  },
-  {
-    id: 'fb-fortaleza-ponta-grossa',
-    name: 'Fortaleza de São José da Ponta Grossa',
-    category: 'cultura',
-    lat: -27.4317,
-    lon: -48.5177,
-    vibe: 'História Século XVIII & Mirante',
-    priceLevel: '$ (entrada acessível)',
-    highlights: ['Forte histórico', 'Vista Praia do Forte', 'Canhões & muralhas'],
-    accessTip: 'Fica entre Jurerê Internacional e a Praia do Forte.',
-    summary: 'Fortificação de 1740 restaurada no topo do morro, com vista espetacular da Baía Norte e acesso direto à calma Praia do Forte logo abaixo.',
-    bestTime: 'Manhã ou meio da tarde antes de fechar.',
-  },
-  {
-    id: 'fb-feira-lagoa',
-    name: 'Feirinha da Lagoa da Conceição',
-    category: 'feirinha',
-    lat: -27.6033,
-    lon: -48.4663,
-    vibe: 'Artesanato, Cultura & Comidinhas',
-    priceLevel: 'Gratuito (entrada)',
-    highlights: ['Praça Bento Silvério', 'Artesanato local', 'Comida de rua'],
-    accessTip: 'Na praça principal da Lagoa da Conceição.',
-    summary: 'Feira clássica ao ar livre com artistas locais, roupas, joias artesanais, música e barraquinhas gastronômicas.',
-    bestTime: 'Finais de semana entre 15h e 21h.',
-  },
-  {
-    id: 'fb-trilha-lagoinha',
-    name: 'Trilha da Lagoinha do Leste',
-    category: 'outdoor',
-    lat: -27.7728,
-    lon: -48.4875,
-    vibe: 'Trilha Selvagem & Mirante Épico',
-    priceLevel: 'Gratuito',
-    highlights: ['Nível moderado/intenso', 'Morro da Coroa', 'Praia + Lagoa'],
-    accessTip: 'Início mais curto pelo Pântano do Sul (~1h) ou mais cênico pelo Matadeiro (~2h30).',
-    summary: 'Uma das trilhas mais famosas do Brasil, ligando mata atlântica, costões e o Morro da Coroa a uma praia intocada com lagoa de água doce.',
-    bestTime: 'Sair cedo (antes das 9h) levando água, lanche e tênis.',
-  },
-  {
-    id: 'fb-mirante-lagoa',
-    name: 'Mirante Manoel de Menezes (Morro da Lagoa)',
-    category: 'outdoor',
-    lat: -27.6054,
-    lon: -48.4778,
-    vibe: 'Vista Panorâmica 180°',
-    priceLevel: 'Gratuito',
-    highlights: ['Acesso de carro', 'Vista Lagoa & Dunas', 'Café no mirante'],
-    accessTip: 'Na descida da Rod. Admar Gonzaga (SC-404) rumo à Lagoa.',
-    summary: 'Parada obrigatória com deck panorâmico sobre toda a Lagoa da Conceição, dunas da Joaquina e oceano Atlântico.',
-    bestTime: 'Manhã clara ou fim de tarde.',
+    highlights: ['Capital das Ostras', 'Decks sobre o mar', 'Casario açoriano', 'Pôr do sol lindo'],
+    accessTip: 'Vale reservar mesa se for almoçar ou pegar pôr do sol de sábado/domingo.',
+    summary:
+      'Vila açoriana preservada no Sul onde os próprios produtores servem ostras frescas, moquecas e peixes em decks sobre a baía calma.',
+    bestTime: 'Almoço tardio emendando no pôr do sol (15h30–19h).',
   },
 ]
 
@@ -199,7 +350,7 @@ function buildOverpassQuery(category, userLocation) {
         way["natural"="beach"]["name"](around:4500,${lat},${lon});
         node["amenity"~"^(cafe|bar|pub|restaurant|marketplace)$"]["name"](around:3200,${lat},${lon});
         node["tourism"~"^(viewpoint|museum|attraction)$"]["name"](around:4500,${lat},${lon});
-        node["leisure"="park"]["name"](around:4500,${lat},${lon});
+        way["leisure"="park"]["name"](around:4500,${lat},${lon});
       );
       out center 25;
     `
@@ -214,6 +365,28 @@ function buildOverpassQuery(category, userLocation) {
           way["natural"="beach"]["name"](${BBOX});
         );
         out center 30;
+      `
+    case 'mirantes':
+      return `
+        [out:json][timeout:12];
+        (
+          node["tourism"="viewpoint"]["name"](${BBOX});
+          node["natural"="peak"]["name"](${BBOX});
+        );
+        out center 25;
+      `
+    case 'cultura':
+      return `
+        [out:json][timeout:12];
+        (
+          way["leisure"="park"]["name"](${BBOX});
+          node["leisure"="park"]["name"](${BBOX});
+          node["tourism"~"^(museum|attraction)$"]["name"](${BBOX});
+          way["tourism"~"^(museum|attraction)$"]["name"](${BBOX});
+          node["historic"]["name"](${BBOX});
+          way["historic"]["name"](${BBOX});
+        );
+        out center 28;
       `
     case 'gastronomia':
       return `
@@ -243,17 +416,6 @@ function buildOverpassQuery(category, userLocation) {
         );
         out center 28;
       `
-    case 'cultura':
-      return `
-        [out:json][timeout:12];
-        (
-          node["tourism"~"^(museum|attraction)$"]["name"](${BBOX});
-          way["tourism"~"^(museum|attraction)$"]["name"](${BBOX});
-          node["historic"]["name"](${BBOX});
-          way["historic"]["name"](${BBOX});
-        );
-        out center 28;
-      `
     case 'feirinha':
       return `
         [out:json][timeout:12];
@@ -270,11 +432,10 @@ function buildOverpassQuery(category, userLocation) {
       return `
         [out:json][timeout:12];
         (
-          node["tourism"="viewpoint"]["name"](${BBOX});
-          node["natural"="peak"]["name"](${BBOX});
           node["waterway"="waterfall"]["name"](${BBOX});
-          way["leisure"~"^(park|nature_reserve)$"]["name"](${BBOX});
+          way["leisure"="nature_reserve"]["name"](${BBOX});
           relation["route"="hiking"]["name"](${BBOX});
+          node["tourism"="viewpoint"]["name"](${BBOX});
         );
         out center 28;
       `
@@ -291,11 +452,14 @@ function buildOverpassQuery(category, userLocation) {
 }
 
 function inferCategoryFromTags(tags = {}, fallbackCategory = 'praia') {
+  if (tags.tourism === 'viewpoint' || tags.natural === 'peak') return 'mirantes'
   if (tags.natural === 'beach') return 'praia'
   if (tags.amenity === 'restaurant') return 'gastronomia'
   if (tags.amenity === 'cafe' || tags.shop === 'coffee' || tags.shop === 'bakery') return 'cafe'
   if (['bar', 'pub', 'nightclub', 'music_venue'].includes(tags.amenity)) return 'bar_samba'
-  if (tags.historic || tags.tourism === 'museum' || tags.tourism === 'attraction') return 'cultura'
+  if (tags.leisure === 'park' || tags.historic || tags.tourism === 'museum' || tags.tourism === 'attraction') {
+    return 'cultura'
+  }
   if (
     tags.amenity === 'marketplace' ||
     tags.craft === 'handicraft' ||
@@ -303,17 +467,17 @@ function inferCategoryFromTags(tags = {}, fallbackCategory = 'praia') {
   ) {
     return 'feirinha'
   }
-  if (
-    tags.tourism === 'viewpoint' ||
-    tags.leisure === 'park' ||
-    tags.leisure === 'nature_reserve' ||
-    tags.route === 'hiking' ||
-    tags.natural === 'peak' ||
-    tags.waterway === 'waterfall'
-  ) {
+  if (tags.leisure === 'nature_reserve' || tags.route === 'hiking' || tags.waterway === 'waterfall') {
     return 'outdoor'
   }
   return fallbackCategory
+}
+
+function inferSunPhaseForCoords(lat, lon) {
+  // Costa Leste vê o nascer do sol no Atlântico; Baías Oeste veem o pôr do sol; morros altos veem ambos
+  if (lon > -48.445) return 'Nascer do sol'
+  if (lon < -48.505) return 'Pôr do sol'
+  return 'Nascer & Pôr do sol'
 }
 
 function extractHighlightsFromTags(tags = {}, category) {
@@ -330,18 +494,19 @@ function extractHighlightsFromTags(tags = {}, category) {
 
   if (list.length === 0) {
     if (category === 'praia') list.push('Orla natural', 'Banho de mar')
+    else if (category === 'mirantes') list.push('Vista panorâmica', 'Foto de cinema')
+    else if (category === 'cultura') list.push('Parque / Cultura', 'Passeio ao ar livre')
     else if (category === 'gastronomia') list.push('Culinária local', 'Almoço & jantar')
     else if (category === 'cafe') list.push('Café & doces', 'Pausa tranquila')
     else if (category === 'bar_samba') list.push('Drinks & petiscos', 'Clima noturno')
-    else if (category === 'cultura') list.push('História & visual', 'Fotogênico')
     else if (category === 'feirinha') list.push('Artesanato', 'Cultura local')
-    else if (category === 'outdoor') list.push('Contato com natureza', 'Vista panorâmica')
+    else if (category === 'outdoor') list.push('Trilha & Natureza', 'Leve água')
   }
   return list.slice(0, 4)
 }
 
 function inferPriceLevel(category, tags = {}) {
-  if (category === 'praia' || category === 'outdoor') return 'Gratuito'
+  if (category === 'praia' || category === 'outdoor' || category === 'mirantes') return 'Gratuito'
   if (category === 'cultura') return tags.fee === 'yes' ? '$' : 'Gratuito'
   if (category === 'feirinha') return 'Gratuito (entrada)'
   if (category === 'gastronomia') return '$$–$$$'
@@ -353,18 +518,20 @@ function inferVibe(category, tags = {}) {
   switch (category) {
     case 'praia':
       return 'Mar & Sol na Ilha'
+    case 'mirantes':
+      return 'Mirante Panorâmico'
+    case 'cultura':
+      return 'Parque, Verde & História'
     case 'gastronomia':
       return 'Sabores de Floripa'
     case 'cafe':
       return 'Cafeteria & Padaria'
     case 'bar_samba':
       return 'Noite, Música & Chope'
-    case 'cultura':
-      return 'História & Pôr do Sol'
     case 'feirinha':
       return 'Feira & Artesanato'
     case 'outdoor':
-      return 'Trilha, Parque ou Mirante'
+      return 'Trilha, Cachoeira ou Parque'
     default:
       return 'Destaque da Ilha'
   }
@@ -377,21 +544,23 @@ function buildSmartOsmSummary(name, category, tags = {}, region = '') {
 
   switch (category) {
     case 'praia':
-      return `${name} fica${locText}. Ideal para curtir o mar, caminhar na orla e aproveitar o visual natural de Florianópolis.`
-    case 'gastronomia':
-      return `Restaurante localizado${street}${locText}. Ótima parada para saborear frutos do mar frescos e culinária regional da Ilha.`
-    case 'cafe':
-      return `Cafeteria/padaria localizada${street}${locText}. Boa pedida para um café especial, doces artesanais e pausa tranquila.`
-    case 'bar_samba':
-      return `Ponto noturno e gastronômico${street}${locText}. Excelente para petiscos, drinks, música ao vivo ou roda de samba.`
+      return `${name} fica${locText}. Boa pedida pra pegar sol, caminhar na orla e curtir o mar de Floripa.`
+    case 'mirantes':
+      return `Mirante${locText} para parar sem pressa, respirar fundo e pegar uma vista aberta da Ilha.`
     case 'cultura':
-      return `Ponto cultural e panorâmico${street}${locText}. Vale a visita para conhecer a história açoriana e garantir boas fotos.`
+      return `Parque ou espaço cultural${street}${locText}. Ótima pausa no verde ou na história açoriana fora da muvuca.`
+    case 'gastronomia':
+      return `Restaurante localizado${street}${locText}. Vale conferir o cardápio do dia e frutos do mar da Ilha.`
+    case 'cafe':
+      return `Cafeteria/padaria${street}${locText}. Boa parada pra um café passado, pão fresco e pausa tranquila.`
+    case 'bar_samba':
+      return `Ponto noturno${street}${locText}. Boa pedida para petiscos, chope e música ao vivo.`
     case 'feirinha':
-      return `Espaço de feira, mercado ou artesanato${street}${locText}. Vale garimpar produtos locais, gastronomia e cultura manezinha.`
+      return `Feira ou mercado${street}${locText}. Legal para garimpar artesanato, comidas típicas e cultura local.`
     case 'outdoor':
-      return `Atrativo ao ar livre${locText}. Leve água, protetor solar e calçado confortável para curtir o contato com a natureza.`
+      return `Atrativo ao ar livre${locText}. Vá de tênis, leve água e protetor solar.`
     default:
-      return `Local de destaque${locText} na Ilha de Santa Catarina.`
+      return `Achado${locText} na Ilha de Santa Catarina.`
   }
 }
 
@@ -399,18 +568,20 @@ function defaultBestTime(category) {
   switch (category) {
     case 'praia':
       return 'Manhã (8h–11h) ou fim de tarde com sol mais suave.'
+    case 'mirantes':
+      return '25 min antes do nascer ou do pôr do sol.'
+    case 'cultura':
+      return 'Manhã fresca ou meio da tarde.'
     case 'gastronomia':
       return 'Almoço (12h–14h) ou pôr do sol e jantar.'
     case 'cafe':
       return 'Manhã ou café da tarde (15h–18h).'
     case 'bar_samba':
       return 'Final da tarde e noite (a partir das 18h).'
-    case 'cultura':
-      return 'Final da tarde para luz dourada e pôr do sol.'
     case 'feirinha':
       return 'Manhãs de sábado ou fins de tarde em fins de semana.'
     case 'outdoor':
-      return 'Início da manhã ou fim de tarde para evitar sol forte.'
+      return 'Início da manhã para evitar sol forte e trilhas cheias.'
     default:
       return 'Durante o dia com tempo firme.'
   }
@@ -442,16 +613,18 @@ function parseOverpassElements(elements, requestedCategory) {
       id: `osm-${el.type}-${el.id}`,
       name,
       category: cat,
+      sunPhase: cat === 'mirantes' ? inferSunPhaseForCoords(lat, lon) : null,
       region,
       lat,
       lon,
+      authorTag: `${region} · OpenStreetMap`,
       vibe: inferVibe(cat, tags),
       priceLevel: inferPriceLevel(cat, tags),
       highlights: extractHighlightsFromTags(tags, cat),
       openingHours: tags.opening_hours || null,
       accessTip: tags['addr:street']
         ? `Endereço aproximado: ${tags['addr:street']}${tags['addr:suburb'] ? `, ${tags['addr:suburb']}` : ''}.`
-        : `Região ${region} da Ilha — confirme rota no Maps/Waze.`,
+        : `Região ${region} da Ilha — confira rota no Maps/Waze.`,
       summary: buildSmartOsmSummary(name, cat, tags, region),
       bestTime: defaultBestTime(cat),
       source: 'osm',
@@ -488,6 +661,36 @@ async function fetchOverpassWithFallback(ql) {
   throw lastError || new Error('Falha ao consultar OpenStreetMap.')
 }
 
+function mergeMirantes(osmPlaces, userLocation) {
+  const curated = CURATED_MIRANTES.map((m) => ({
+    ...m,
+    region: getIslandRegion(m.lat, m.lon),
+    source: 'curated',
+  }))
+
+  const merged = [...curated]
+  for (const osm of osmPlaces) {
+    const tooClose = curated.some(
+      (c) =>
+        c.name.toLowerCase() === osm.name.toLowerCase() ||
+        haversineKm(c.lat, c.lon, osm.lat, osm.lon) < 0.35
+    )
+    if (!tooClose) {
+      merged.push(osm)
+    }
+  }
+
+  if (userLocation) {
+    merged.sort(
+      (a, b) =>
+        haversineKm(userLocation.lat, userLocation.lon, a.lat, a.lon) -
+        haversineKm(userLocation.lat, userLocation.lon, b.lat, b.lon)
+    )
+  }
+
+  return merged.slice(0, 18)
+}
+
 export async function fetchOsmCategory(category, userLocation = null) {
   const cacheKey =
     category === 'perto' && userLocation
@@ -503,6 +706,12 @@ export async function fetchOsmCategory(category, userLocation = null) {
     const ql = buildOverpassQuery(category, userLocation)
     const json = await fetchOverpassWithFallback(ql)
     let places = parseOverpassElements(json.elements, category)
+
+    if (category === 'mirantes') {
+      places = mergeMirantes(places, userLocation)
+      QUERY_CACHE.set(cacheKey, { timestamp: Date.now(), data: places })
+      return places
+    }
 
     const refPoint = userLocation || {
       lat: ISLAND_BOUNDS.center[0],
@@ -531,6 +740,10 @@ export async function fetchOsmCategory(category, userLocation = null) {
 }
 
 function getFallbackByCategory(category, userLocation) {
+  if (category === 'mirantes') {
+    return mergeMirantes([], userLocation)
+  }
+
   const base =
     category === 'perto'
       ? ISLAND_FALLBACK_SPOTS
@@ -646,9 +859,11 @@ export async function searchNominatimIsland(query, userLocation = null) {
         id: `nom-${item.place_id}`,
         name: rawName,
         category,
+        sunPhase: category === 'mirantes' ? inferSunPhaseForCoords(lat, lon) : null,
         region,
         lat,
         lon,
+        authorTag: `${region} · OpenStreetMap`,
         vibe: inferVibe(category),
         priceLevel: inferPriceLevel(category),
         highlights: extractHighlightsFromTags({}, category),
@@ -662,17 +877,22 @@ export async function searchNominatimIsland(query, userLocation = null) {
     }
 
     if (places.length === 0) {
-      const matchingFallback = ISLAND_FALLBACK_SPOTS.filter(
-        (s) =>
-          s.name.toLowerCase().includes(lower) ||
-          s.summary.toLowerCase().includes(lower) ||
-          s.vibe.toLowerCase().includes(lower) ||
-          s.category.includes(normalizeCategory(lower))
-      ).map((s) => ({
-        ...s,
-        region: getIslandRegion(s.lat, s.lon),
-        source: 'curated',
-      }))
+      const allCurated = [...ISLAND_FALLBACK_SPOTS, ...CURATED_MIRANTES]
+      const matchingFallback = allCurated
+        .filter(
+          (s) =>
+            s.name.toLowerCase().includes(lower) ||
+            s.summary.toLowerCase().includes(lower) ||
+            (s.postHook || '').toLowerCase().includes(lower) ||
+            (s.sunPhase || '').toLowerCase().includes(lower) ||
+            s.vibe.toLowerCase().includes(lower) ||
+            s.category.includes(normalizeCategory(lower))
+        )
+        .map((s) => ({
+          ...s,
+          region: getIslandRegion(s.lat, s.lon),
+          source: 'curated',
+        }))
 
       if (matchingFallback.length > 0) {
         QUERY_CACHE.set(cacheKey, {
