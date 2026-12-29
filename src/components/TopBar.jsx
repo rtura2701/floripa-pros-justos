@@ -45,7 +45,7 @@ export default function TopBar({
   return (
     <header className="relative z-30 flex items-center justify-between gap-1.5 sm:gap-2 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-[#E7E0D3] px-2.5 sm:px-5 py-2.5 shadow-[0_2px_12px_-4px_rgba(15,41,66,0.08)]">
       {/* Marca */}
-      <div className="flex items-center gap-2 min-w-0">
+      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
         <div className="flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-white border border-[#E7E0D3] p-1 shadow-xs">
           <img
             src="/logo.png"
@@ -55,7 +55,7 @@ export default function TopBar({
         </div>
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <h1 className="font-editorial text-[14px] sm:text-xl font-bold leading-tight text-[#0F2942] whitespace-nowrap">
+            <h1 className="font-editorial text-[12.5px] sm:text-xl font-bold leading-tight text-[#0F2942] whitespace-nowrap">
               Floripa pros Justos
             </h1>
             <span className="hidden md:inline-flex items-center rounded-full bg-[#E8F6F8] px-2 py-0.5 text-[11px] font-semibold text-[#0B828E] border border-[#BBE6EB]">
@@ -72,7 +72,7 @@ export default function TopBar({
       <div className="flex items-center gap-1 sm:gap-2 shrink-0">
         {/* Resumo compacto de clima e vento */}
         <div
-          className="flex items-center gap-1 sm:gap-2 rounded-full bg-white border border-[#E7E0D3] px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-medium text-[#0F2942] shadow-2xs"
+          className="flex items-center gap-1 sm:gap-2 rounded-full bg-white border border-[#E7E0D3] px-1.5 sm:px-2.5 py-1 sm:py-1.5 text-[10.5px] sm:text-xs font-medium text-[#0F2942] shadow-2xs"
           title={
             islandWeather
               ? `${islandWeather.weatherLabel} na Ilha · Vento ${islandWeather.windSpeed} km/h ${islandWeather.windDir}`
