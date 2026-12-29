@@ -1,0 +1,21 @@
+{
+  "name": "IlhaGuia — Florianópolis",
+  "short_name": "IlhaGuia",
+  "description": "Assistente pessoal de viagem gratuito focado na Ilha de Santa Catarina (Florianópolis - SC).",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FAF8F5",
+  "theme_color": "#0E9AA7",
+  "lang": "pt-BR",
+  "categories": ["travel", "navigation", "lifestyle"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
