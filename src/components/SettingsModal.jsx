@@ -4,6 +4,7 @@ import {
   ExternalLink,
   Eye,
   EyeOff,
+  Globe,
   KeyRound,
   Sparkles,
   Trash2,
@@ -36,8 +37,8 @@ export default function SettingsModal({ isOpen, onClose, onKeyUpdated }) {
     onKeyUpdated()
     setSavedNotice(
       inputKey.trim()
-        ? 'Chave salva no navegador! Assistente IA ativado.'
-        : 'Chave removida. Busca padrão via OpenStreetMap mantida.'
+        ? 'Chave salva! Agente de Viagem em Tempo Real ativado.'
+        : 'Chave removida. Busca via OpenStreetMap e clima ao vivo mantidos.'
     )
     setTimeout(() => {
       setSavedNotice('')
@@ -55,63 +56,68 @@ export default function SettingsModal({ isOpen, onClose, onKeyUpdated }) {
   return (
     <div
       onClick={onClose}
-      className="fixed inset-0 z-[2000] flex items-end sm:items-center justify-center bg-[#0F2942]/45 backdrop-blur-xs p-0 sm:p-4"
+      className="fixed inset-0 z-[2000] flex items-end sm:items-center justify-center bg-[#0B1F3A]/50 backdrop-blur-xs p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-title"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#FAF8F5] border border-[#E7E0D3] shadow-2xl overflow-hidden animate-in fade-in duration-150"
+        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[#F3F8FF] border border-[#D4E4FA] shadow-2xl overflow-hidden"
       >
         {/* Cabeçalho */}
-        <div className="flex items-center justify-between bg-white px-5 py-4 border-b border-[#E7E0D3]">
+        <div className="flex items-center justify-between bg-white px-5 py-4 border-b border-[#DCE8F8]">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E8F6F8] text-[#0E9AA7]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-linear-to-br from-[#0070F3] to-[#00B8A9] text-white shadow-sm">
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
-              <h2 id="settings-title" className="font-editorial text-lg font-bold text-[#0F2942]">
-                Assistente IA (Opcional)
+              <h2 id="settings-title" className="font-editorial text-lg font-bold text-[#0B1F3A]">
+                Agente de Viagem IA
               </h2>
-              <p className="text-xs text-[#556E85]">Gemini API gratuita · Sem cartão</p>
+              <p className="text-xs text-[#526B8D]">
+                Gemini API gratuita + Pesquisa Web em Tempo Real
+              </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Fechar configurações"
-            className="flex h-8 w-8 items-center justify-center rounded-full text-[#556E85] hover:bg-[#F3EFE7] hover:text-[#0F2942] cursor-pointer"
+            className="flex h-8 w-8 items-center justify-center rounded-full text-[#526B8D] hover:bg-[#F3F8FF] hover:text-[#0B1F3A] cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <form onSubmit={handleSave} className="p-5 space-y-4">
-          <div className="rounded-2xl bg-white border border-[#E7E0D3] p-3.5 text-xs text-[#294661] space-y-1.5 leading-relaxed">
-            <p>
-              Com uma chave gratuita do <strong>Google AI Studio</strong>, o Floripa pros Justos entende pedidos
-              naturais como <em>"quero tomar um café perto da Lagoa"</em> ou{' '}
-              <em>"onde tem um samba hoje?"</em>.
+          <div className="rounded-2xl bg-white border border-[#D4E4FA] p-3.5 text-xs text-[#243E63] space-y-2 leading-relaxed">
+            <p className="flex items-start gap-2">
+              <Globe className="h-4 w-4 shrink-0 text-[#0070F3] mt-0.5" />
+              <span>
+                Com sua chave gratuita do <strong>Google AI Studio</strong>, o{' '}
+                <strong>Floripa pros Justos</strong> vira um agente de viagem em tempo real: cruza{' '}
+                <strong>clima/vento de agora</strong>, <strong>seu GPS</strong> e{' '}
+                <strong>busca na web ao vivo</strong> (eventos, samba hoje, horários).
+              </span>
             </p>
-            <p className="text-[#556E85]">
-              Sua chave fica salva apenas no <strong>localStorage</strong> deste aparelho e nunca é
-              enviada ao GitHub. Sem chave, os filtros e a busca no OpenStreetMap continuam
-              funcionando normalmente.
+            <p className="text-[#526B8D]">
+              A chave fica salva somente no <strong>localStorage</strong> do seu celular/navegador e
+              nunca vai para o GitHub.
             </p>
           </div>
 
           {/* Status atual */}
           <div className="flex items-center justify-between text-xs px-1">
-            <span className="text-[#556E85] font-medium">Status atual:</span>
+            <span className="text-[#526B8D] font-semibold">Status atual:</span>
             {stored.key ? (
-              <span className="inline-flex items-center gap-1 font-semibold text-[#1E6945] bg-[#E7F5EE] px-2.5 py-1 rounded-full">
+              <span className="inline-flex items-center gap-1 font-bold text-[#007553] bg-[#E2F8F0] border border-[#9CE5CC] px-2.5 py-1 rounded-full">
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                Ativa ({stored.source === 'env' && !inputKey ? 'variável .env' : 'localStorage'})
+                Agente Ativo ({stored.source === 'env' && !inputKey ? '.env' : 'localStorage'})
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 font-semibold text-[#A8660C] bg-[#FDF3E3] px-2.5 py-1 rounded-full">
-                Modo OpenStreetMap (sem IA)
+              <span className="inline-flex items-center gap-1 font-bold text-[#B26800] bg-[#FFF5DF] border border-[#FFE09E] px-2.5 py-1 rounded-full">
+                Modo OpenStreetMap + Clima
               </span>
             )}
           </div>
@@ -120,12 +126,12 @@ export default function SettingsModal({ isOpen, onClose, onKeyUpdated }) {
           <div className="space-y-1.5">
             <label
               htmlFor="gemini-api-key"
-              className="block text-xs font-semibold text-[#0F2942]"
+              className="block text-xs font-bold text-[#0B1F3A]"
             >
-              Chave da Gemini API
+              Chave gratuita da Gemini API
             </label>
             <div className="relative flex items-center">
-              <KeyRound className="absolute left-3.5 h-4 w-4 text-[#556E85]" />
+              <KeyRound className="absolute left-3.5 h-4 w-4 text-[#526B8D]" />
               <input
                 id="gemini-api-key"
                 type={showKey ? 'text' : 'password'}
@@ -133,13 +139,13 @@ export default function SettingsModal({ isOpen, onClose, onKeyUpdated }) {
                 onChange={(e) => setInputKey(e.target.value)}
                 placeholder="AIzaSy..."
                 autoComplete="off"
-                className="w-full rounded-xl bg-white border border-[#E7E0D3] pl-10 pr-10 py-2.5 text-sm text-[#0F2942] placeholder:text-[#556E85]/60 focus:outline-none focus:border-[#0E9AA7] focus:ring-2 focus:ring-[#0E9AA7]/20"
+                className="w-full rounded-xl bg-white border border-[#D4E4FA] pl-10 pr-10 py-2.5 text-sm text-[#0B1F3A] placeholder:text-[#526B8D]/60 focus:outline-none focus:border-[#0070F3] focus:ring-2 focus:ring-[#0070F3]/20"
               />
               <button
                 type="button"
                 onClick={() => setShowKey((prev) => !prev)}
                 aria-label={showKey ? 'Ocultar chave' : 'Mostrar chave'}
-                className="absolute right-3 text-[#556E85] hover:text-[#0F2942] cursor-pointer"
+                className="absolute right-3 text-[#526B8D] hover:text-[#0B1F3A] cursor-pointer"
               >
                 {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -150,14 +156,14 @@ export default function SettingsModal({ isOpen, onClose, onKeyUpdated }) {
             href="https://aistudio.google.com/apikey"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0E9AA7] hover:text-[#0B828E] underline underline-offset-2"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0070F3] hover:text-[#005AD6] underline underline-offset-2"
           >
-            Gerar chave gratuita no Google AI Studio
+            Criar chave gratuita (sem cartão) no Google AI Studio
             <ExternalLink className="h-3.5 w-3.5" />
           </a>
 
           {savedNotice && (
-            <div className="rounded-xl bg-[#E7F5EE] border border-[#BCE2CE] px-3 py-2 text-xs font-medium text-[#1E6945]">
+            <div className="rounded-xl bg-[#E2F8F0] border border-[#9CE5CC] px-3 py-2 text-xs font-semibold text-[#007553]">
               {savedNotice}
             </div>
           )}
@@ -167,7 +173,7 @@ export default function SettingsModal({ isOpen, onClose, onKeyUpdated }) {
               <button
                 type="button"
                 onClick={handleClear}
-                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E7E0D3] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#C84B45] hover:bg-[#FCECEB] cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#FFD1DF] bg-white px-3.5 py-2.5 text-xs font-bold text-[#B51746] hover:bg-[#FFE8F0] cursor-pointer"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Limpar
@@ -175,7 +181,7 @@ export default function SettingsModal({ isOpen, onClose, onKeyUpdated }) {
             )}
             <button
               type="submit"
-              className="flex-1 rounded-xl bg-[#0E9AA7] hover:bg-[#0B828E] text-white py-2.5 px-4 text-sm font-semibold shadow-sm transition-colors cursor-pointer"
+              className="flex-1 rounded-xl bg-linear-to-r from-[#0070F3] to-[#0095E8] hover:opacity-95 text-white py-2.5 px-4 text-sm font-bold shadow-sm transition-opacity cursor-pointer"
             >
               Salvar chave
             </button>

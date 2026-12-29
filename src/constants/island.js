@@ -15,61 +15,77 @@ export const CATEGORIES = {
     id: 'praia',
     label: 'Praias',
     singular: 'Praia',
-    color: '#0E9AA7',
-    bgSoft: '#E8F6F8',
-    textColor: '#0A6F79',
-    borderColor: '#BBE6EB',
-    svgGlyph: 'waves',
+    color: '#0095E8',
+    bgSoft: '#E3F4FF',
+    textColor: '#0068A8',
+    borderColor: '#9ED8FF',
+  },
+  gastronomia: {
+    id: 'gastronomia',
+    label: 'Gastronomia',
+    singular: 'Gastronomia',
+    color: '#FF5D22',
+    bgSoft: '#FFF0E8',
+    textColor: '#C43D0C',
+    borderColor: '#FFC4AC',
   },
   cafe: {
     id: 'cafe',
     label: 'Café',
     singular: 'Café',
-    color: '#B86B1B',
-    bgSoft: '#FBF1E4',
-    textColor: '#8C4E0E',
-    borderColor: '#F0D5B2',
-    svgGlyph: 'coffee',
+    color: '#D97706',
+    bgSoft: '#FEF3DF',
+    textColor: '#9B5104',
+    borderColor: '#F9D699',
   },
   bar_samba: {
     id: 'bar_samba',
     label: 'Bar & Samba',
     singular: 'Bar & Samba',
-    color: '#C84B45',
-    bgSoft: '#FCECEB',
-    textColor: '#9E332E',
-    borderColor: '#F3C5C3',
-    svgGlyph: 'music',
+    color: '#F02D65',
+    bgSoft: '#FFE8F0',
+    textColor: '#B51746',
+    borderColor: '#FFB3C9',
+  },
+  cultura: {
+    id: 'cultura',
+    label: 'Pôr do Sol',
+    singular: 'Cultura & Mirante',
+    color: '#2563EB',
+    bgSoft: '#E8F0FF',
+    textColor: '#1947B8',
+    borderColor: '#B4CDFF',
   },
   feirinha: {
     id: 'feirinha',
     label: 'Feirinha',
     singular: 'Feirinha',
-    color: '#E8982A',
-    bgSoft: '#FDF3E3',
-    textColor: '#A8660C',
-    borderColor: '#F6D9AE',
-    svgGlyph: 'shopping-bag',
+    color: '#FF9F1C',
+    bgSoft: '#FFF5DF',
+    textColor: '#B26800',
+    borderColor: '#FFE09E',
   },
   outdoor: {
     id: 'outdoor',
     label: 'Outdoor',
-    singular: 'Outdoor & Trilha',
-    color: '#2A8C5E',
-    bgSoft: '#E7F5EE',
-    textColor: '#1E6945',
-    borderColor: '#BCE2CE',
-    svgGlyph: 'compass',
+    singular: 'Trilha & Natureza',
+    color: '#00A878',
+    bgSoft: '#E2F8F0',
+    textColor: '#007553',
+    borderColor: '#9CE5CC',
   },
 }
 
 export const FILTER_CHIPS = [
   { id: 'praia', label: 'Praias' },
+  { id: 'gastronomia', label: 'Gastronomia' },
   { id: 'cafe', label: 'Café' },
   { id: 'bar_samba', label: 'Bar & Samba' },
+  { id: 'cultura', label: 'Pôr do Sol' },
   { id: 'feirinha', label: 'Feirinha' },
   { id: 'outdoor', label: 'Outdoor' },
   { id: 'perto', label: 'Perto de mim' },
+  { id: 'salvos', label: 'Salvos' },
 ]
 
 export function isInsideIsland(lat, lon) {
@@ -121,6 +137,17 @@ export function formatDistance(km) {
 export function normalizeCategory(raw) {
   const text = (raw || '').toLowerCase().trim()
   if (text.includes('praia') || text.includes('beach')) return 'praia'
+  if (
+    text.includes('gastron') ||
+    text.includes('restaur') ||
+    text.includes('ostra') ||
+    text.includes('frutos') ||
+    text.includes('camar') ||
+    text.includes('seafood') ||
+    text.includes('comer')
+  ) {
+    return 'gastronomia'
+  }
   if (text.includes('café') || text.includes('cafe') || text.includes('coffee') || text.includes('padaria')) {
     return 'cafe'
   }
@@ -130,9 +157,23 @@ export function normalizeCategory(raw) {
     text.includes('pub') ||
     text.includes('música') ||
     text.includes('musica') ||
-    text.includes('cervej')
+    text.includes('cervej') ||
+    text.includes('pagode')
   ) {
     return 'bar_samba'
+  }
+  if (
+    text.includes('cultur') ||
+    text.includes('pôr do sol') ||
+    text.includes('por do sol') ||
+    text.includes('museu') ||
+    text.includes('forte') ||
+    text.includes('fortalez') ||
+    text.includes('histór') ||
+    text.includes('histor') ||
+    text.includes('ponte')
+  ) {
+    return 'cultura'
   }
   if (
     text.includes('feira') ||
@@ -153,4 +194,25 @@ export function normalizeCategory(raw) {
     return 'outdoor'
   }
   return 'praia'
+}
+
+export function getWindAdviceForRegion(region, windSpeed, windDir) {
+  if (typeof windSpeed !== 'number' || !windDir) return null
+  if (windSpeed >= 24) {
+    if (windDir.startsWith('S')) {
+      return region === 'Norte' || region === 'Centro/Lagoa'
+        ? 'Vento Sul forte hoje, mas esta região costuma ficar mais abrigada.'
+        : 'Vento Sul forte hoje — mar mais mexido na costa Leste/Sul.'
+    }
+    if (windDir.startsWith('N')) {
+      return region === 'Sul'
+        ? 'Vento Norte/NE forte hoje, porém o Sul tende a ficar mais protegido.'
+        : 'Vento Norte/NE intenso — atenção a rajadas em praias abertas.'
+    }
+    return `Vento moderado/forte (${windSpeed} km/h ${windDir}) hoje.`
+  }
+  if (windSpeed <= 12) {
+    return `Vento leve (${windSpeed} km/h ${windDir}) — ótimo momento para aproveitar ao ar livre.`
+  }
+  return `Brisa costeira de ${windSpeed} km/h (${windDir}).`
 }

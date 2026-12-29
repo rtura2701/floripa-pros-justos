@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LayoutGrid, Map as MapIcon } from 'lucide-react'
 import BottomSheet from './components/BottomSheet'
 import FilterChips from './components/FilterChips'
 import MapView from './components/MapView'
 import PlaceCard from './components/PlaceCard'
 import SettingsModal from './components/SettingsModal'
+import StoryViewerModal from './components/StoryViewerModal'
 import TopBar from './components/TopBar'
 import { ISLAND_BOUNDS, isInsideIsland } from './constants/island'
+import { ISLAND_STORIES } from './data/stories'
 import { askGeminiAssistant, getStoredGeminiKey } from './services/gemini'
 import {
   fetchOsmCategory,
@@ -15,16 +17,36 @@ import {
 } from './services/osm'
 import { fetchLocalWeather } from './services/weather'
 
+const SAVED_STORAGE_KEY = 'floripa_pros_justos_saved'
+
+function loadSavedPlaces() {
+  try {
+    const raw = localStorage.getItem(SAVED_STORAGE_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
 export default function App() {
   const [places, setPlaces] = useState(() => getInitialIslandHighlights())
+  const [savedPlaces, setSavedPlaces] = useState(() => loadSavedPlaces())
   const [selectedPlace, setSelectedPlace] = useState(null)
   const [activeCategory, setActiveCategory] = useState(null)
+
+  const [activeStory, setActiveStory] = useState(null)
+  const [seenStoryIds, setSeenStoryIds] = useState(() => new Set())
 
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [assistantReply, setAssistantReply] = useState('')
+  const [assistantSources, setAssistantSources] = useState([])
+  const [assistantGrounded, setAssistantGrounded] = useState(false)
   const [outOfIsland, setOutOfIsland] = useState(false)
+  const [liveWebSearch, setLiveWebSearch] = useState(true)
 
   const [islandWeather, setIslandWeather] = useState(null)
   const [weatherLoading, setWeatherLoading] = useState(true)
@@ -34,13 +56,14 @@ export default function App() {
   const [gpsFlyTrigger, setGpsFlyTrigger] = useState(0)
   const [toastMsg, setToastMsg] = useState('')
 
-  // Mobile começa no Feed estilo Instagram; Desktop exibe Feed lateral + Mapa juntos
   const [mobileView, setMobileView] = useState('feed')
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [hasGeminiKey, setHasGeminiKey] = useState(() => Boolean(getStoredGeminiKey().key))
 
   const cardRefs = useRef(new Map())
   const searchDebounceRef = useRef(null)
+
+  const savedIds = useMemo(() => new Set(savedPlaces.map((p) => p.id)), [savedPlaces])
 
   const showToast = useCallback((msg) => {
     setToastMsg(msg)
@@ -49,7 +72,26 @@ export default function App() {
     }, 4000)
   }, [])
 
-  // Clima geral da Ilha na barra superior
+  const handleToggleSave = useCallback(
+    (place) => {
+      setSavedPlaces((prev) => {
+        const exists = prev.some((p) => p.id === place.id)
+        const next = exists ? prev.filter((p) => p.id !== place.id) : [place, ...prev]
+        try {
+          localStorage.setItem(SAVED_STORAGE_KEY, JSON.stringify(next))
+        } catch {
+          // ignore storage quota errors
+        }
+        showToast(exists ? 'Removido do seu roteiro' : `"${place.name}" salvo no seu roteiro!`)
+        if (activeCategory === 'salvos') {
+          setPlaces(next)
+        }
+        return next
+      })
+    },
+    [activeCategory, showToast]
+  )
+
   useEffect(() => {
     let active = true
     fetchLocalWeather(ISLAND_BOUNDS.center[0], ISLAND_BOUNDS.center[1])
@@ -117,7 +159,15 @@ export default function App() {
       setError('')
       setOutOfIsland(false)
       setAssistantReply('')
+      setAssistantSources([])
+      setAssistantGrounded(false)
       setSelectedPlace(null)
+
+      if (categoryId === 'salvos') {
+        setPlaces(savedPlaces)
+        return
+      }
+
       setLoading(true)
 
       let loc = userLocation
@@ -139,7 +189,7 @@ export default function App() {
         setLoading(false)
       }
     },
-    [userLocation, requestGps]
+    [userLocation, requestGps, savedPlaces]
   )
 
   const executeSearch = useCallback(
@@ -151,6 +201,8 @@ export default function App() {
       setError('')
       setOutOfIsland(false)
       setAssistantReply('')
+      setAssistantSources([])
+      setAssistantGrounded(false)
       setSelectedPlace(null)
       setLoading(true)
 
@@ -158,9 +210,15 @@ export default function App() {
 
       try {
         if (key) {
-          const aiRes = await askGeminiAssistant(clean, userLocation)
+          const aiRes = await askGeminiAssistant(clean, {
+            userLocation,
+            islandWeather,
+            liveWebSearch,
+          })
           setOutOfIsland(aiRes.outOfIsland)
           setAssistantReply(aiRes.reply)
+          setAssistantSources(aiRes.sources || [])
+          setAssistantGrounded(Boolean(aiRes.grounded))
           if (aiRes.outOfIsland) {
             setPlaces([])
           } else {
@@ -190,7 +248,7 @@ export default function App() {
         setLoading(false)
       }
     },
-    [userLocation]
+    [userLocation, islandWeather, liveWebSearch]
   )
 
   const handleSubmitQuery = useCallback(
@@ -220,10 +278,19 @@ export default function App() {
     setMobileView('map')
   }, [])
 
+  const handleOpenStory = useCallback((story) => {
+    setActiveStory(story)
+    setSeenStoryIds((prev) => {
+      const next = new Set(prev)
+      next.add(story.id)
+      return next
+    })
+  }, [])
+
   const activeMapCard = selectedPlace || places[0] || null
 
   return (
-    <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[#FAF8F5]">
+    <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[#F3F8FF]">
       <TopBar
         islandWeather={islandWeather}
         weatherLoading={weatherLoading}
@@ -234,22 +301,29 @@ export default function App() {
         hasGeminiKey={hasGeminiKey}
       />
 
-      {/* Área principal: Mobile alterna Feed <-> Mapa; Desktop exibe Feed lateral + Mapa */}
       <main className="relative flex flex-1 overflow-hidden">
         <BottomSheet
           mobileView={mobileView}
           activeCategory={activeCategory}
           onSelectCategory={handleSelectCategory}
+          seenStoryIds={seenStoryIds}
+          onOpenStory={handleOpenStory}
           query={query}
           onQueryChange={setQuery}
           onSubmitQuery={handleSubmitQuery}
           loading={loading}
           error={error}
           assistantReply={assistantReply}
+          assistantSources={assistantSources}
+          assistantGrounded={assistantGrounded}
           outOfIsland={outOfIsland}
           hasGeminiKey={hasGeminiKey}
+          liveWebSearch={liveWebSearch}
+          onToggleLiveWebSearch={() => setLiveWebSearch((v) => !v)}
           places={places}
           selectedPlace={selectedPlace}
+          savedIds={savedIds}
+          onToggleSave={handleToggleSave}
           onSelectPlace={handleSelectPlace}
           onViewOnMap={handleViewOnMap}
           userLocation={userLocation}
@@ -257,14 +331,17 @@ export default function App() {
           onOpenSettings={() => setSettingsOpen(true)}
         />
 
-        {/* Mapa + Chips Flutuantes */}
+        {/* Mapa + Chips Flutuantes (mantém dimensões reais no mobile para evitar bug de resize do Leaflet) */}
         <section
           className={`
-            ${mobileView === 'map' ? 'flex' : 'hidden'}
-            lg:flex relative z-0 flex-1 h-full w-full overflow-hidden
+            ${
+              mobileView === 'map'
+                ? 'opacity-100 pointer-events-auto z-20'
+                : 'opacity-0 pointer-events-none -z-10'
+            }
+            absolute inset-0 lg:relative lg:inset-auto lg:opacity-100 lg:pointer-events-auto lg:z-0 flex flex-1 h-full w-full overflow-hidden
           `}
         >
-          {/* Chips de Filtro Rápido sobre o Mapa */}
           <div className="pointer-events-none absolute inset-x-0 top-3 z-[450] px-3 sm:px-4">
             <div className="pointer-events-auto max-w-full">
               <FilterChips
@@ -272,6 +349,7 @@ export default function App() {
                 activeCategory={activeCategory}
                 onSelectCategory={handleSelectCategory}
                 loading={loading}
+                savedCount={savedIds.size}
               />
             </div>
           </div>
@@ -282,15 +360,19 @@ export default function App() {
             onSelectPlace={handleSelectPlace}
             userLocation={userLocation}
             gpsFlyTrigger={gpsFlyTrigger}
-            visible={mobileView === 'map' || (typeof window !== 'undefined' && window.innerWidth >= 1024)}
+            visible={
+              mobileView === 'map' ||
+              (typeof window !== 'undefined' && window.innerWidth >= 1024)
+            }
           />
 
-          {/* Preview compacto do pino selecionado no modo Mapa Mobile */}
           {activeMapCard && (
             <div className="lg:hidden absolute inset-x-3 bottom-20 z-[500]">
               <PlaceCard
                 place={activeMapCard}
                 isSelected={true}
+                isSaved={savedIds.has(activeMapCard.id)}
+                onToggleSave={handleToggleSave}
                 userLocation={userLocation}
                 onSelect={() => setMobileView('feed')}
                 compact={true}
@@ -299,19 +381,19 @@ export default function App() {
           )}
         </section>
 
-        {/* Toast discreto (GPS / avisos) */}
+        {/* Toast discreto */}
         {toastMsg && (
           <div className="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-[700] w-[90%] max-w-sm">
-            <div className="rounded-full bg-[#0F2942]/92 backdrop-blur-sm px-4 py-2 text-center text-xs font-medium text-white shadow-lg">
+            <div className="rounded-full bg-[#0B1F3A]/92 backdrop-blur-sm px-4 py-2 text-center text-xs font-semibold text-white shadow-lg">
               {toastMsg}
             </div>
           </div>
         )}
 
-        {/* Alternador flutuante Mobile: Feed (estilo Instagram) | Mapa */}
+        {/* Alternador flutuante Mobile: Feed | Mapa */}
         <div className="lg:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[600]">
           <div
-            className="flex items-center gap-1 rounded-full bg-[#0F2942]/95 backdrop-blur-md p-1 shadow-[0_10px_28px_-6px_rgba(15,41,66,0.45)] border border-white/15"
+            className="flex items-center gap-1 rounded-full bg-[#0B1F3A]/95 backdrop-blur-md p-1 shadow-[0_10px_28px_-6px_rgba(0,112,243,0.4)] border border-white/15"
             role="tablist"
             aria-label="Modo de visualização"
           >
@@ -320,7 +402,7 @@ export default function App() {
               onClick={() => setMobileView('feed')}
               className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
                 mobileView === 'feed'
-                  ? 'bg-white text-[#0F2942] shadow-sm'
+                  ? 'bg-white text-[#0B1F3A] shadow-sm'
                   : 'text-white/85 hover:text-white'
               }`}
             >
@@ -330,7 +412,7 @@ export default function App() {
                 <span
                   className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
                     mobileView === 'feed'
-                      ? 'bg-[#E8F6F8] text-[#0B828E]'
+                      ? 'bg-[#E5F1FF] text-[#005AD6]'
                       : 'bg-white/15 text-white'
                   }`}
                 >
@@ -343,7 +425,7 @@ export default function App() {
               onClick={() => setMobileView('map')}
               className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
                 mobileView === 'map'
-                  ? 'bg-[#0E9AA7] text-white shadow-sm'
+                  ? 'bg-linear-to-r from-[#0070F3] to-[#00B8A9] text-white shadow-sm'
                   : 'text-white/85 hover:text-white'
               }`}
             >
@@ -353,6 +435,44 @@ export default function App() {
           </div>
         </div>
       </main>
+
+      <StoryViewerModal
+        key={activeStory?.id || 'closed'}
+        story={activeStory}
+        stories={ISLAND_STORIES}
+        hasGeminiKey={hasGeminiKey}
+        onClose={() => setActiveStory(null)}
+        onSelectStory={handleOpenStory}
+        onAskAgentFromStory={(prompt, fallbackCategory) => {
+          setActiveStory(null)
+          setMobileView('feed')
+          if (hasGeminiKey) {
+            setQuery(prompt)
+            handleSubmitQuery(prompt)
+          } else {
+            handleSelectCategory(fallbackCategory)
+          }
+        }}
+        onExploreCategory={(catId) => {
+          setActiveStory(null)
+          setMobileView('feed')
+          handleSelectCategory(catId)
+        }}
+        onViewStoryOnMap={(story) => {
+          setActiveStory(null)
+          setSelectedPlace({
+            id: story.id,
+            name: story.label,
+            category: story.category,
+            region: story.region,
+            lat: story.lat,
+            lon: story.lon,
+            summary: story.slides?.[0]?.body || '',
+            source: 'curated',
+          })
+          setMobileView('map')
+        }}
+      />
 
       <SettingsModal
         isOpen={settingsOpen}

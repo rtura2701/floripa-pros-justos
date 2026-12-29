@@ -1,35 +1,58 @@
 import {
+  Bookmark,
   Coffee,
   Compass,
   Music,
   Navigation,
   ShoppingBag,
+  Sun,
+  Utensils,
   Waves,
 } from 'lucide-react'
 import { CATEGORIES, FILTER_CHIPS } from '../constants/island'
 
+function getChipAccent(id) {
+  if (id === 'perto') return { color: '#0070F3', bgSoft: '#E5F1FF' }
+  if (id === 'salvos') return { color: '#F02D65', bgSoft: '#FFE8F0' }
+  return CATEGORIES[id] || { color: '#0070F3', bgSoft: '#E5F1FF' }
+}
+
 function ChipIcon({ id, active }) {
-  const color = active ? '#FFFFFF' : id === 'perto' ? '#0E9AA7' : CATEGORIES[id]?.color || '#0E9AA7'
+  const { color } = getChipAccent(id)
+  const iconColor = active ? '#FFFFFF' : color
   const cls = 'h-5 w-5 sm:h-4 sm:w-4 shrink-0 transition-transform duration-200'
+
   switch (id) {
     case 'praia':
-      return <Waves className={cls} style={{ color }} />
+      return <Waves className={cls} style={{ color: iconColor }} />
+    case 'gastronomia':
+      return <Utensils className={cls} style={{ color: iconColor }} />
     case 'cafe':
-      return <Coffee className={cls} style={{ color }} />
+      return <Coffee className={cls} style={{ color: iconColor }} />
     case 'bar_samba':
-      return <Music className={cls} style={{ color }} />
+      return <Music className={cls} style={{ color: iconColor }} />
+    case 'cultura':
+      return <Sun className={cls} style={{ color: iconColor }} />
     case 'feirinha':
-      return <ShoppingBag className={cls} style={{ color }} />
+      return <ShoppingBag className={cls} style={{ color: iconColor }} />
     case 'outdoor':
-      return <Compass className={cls} style={{ color }} />
+      return <Compass className={cls} style={{ color: iconColor }} />
     case 'perto':
-      return <Navigation className={cls} style={{ color }} />
+      return <Navigation className={cls} style={{ color: iconColor }} />
+    case 'salvos':
+      return <Bookmark className={cls} style={{ color: iconColor }} />
     default:
       return null
   }
 }
 
-export default function FilterChips({ activeCategory, onSelectCategory, loading, variant = 'stories' }) {
+export default function FilterChips({
+  activeCategory,
+  onSelectCategory,
+  loading,
+  variant = 'stories',
+  savedCount = 0,
+}) {
   if (variant === 'pills') {
     return (
       <div
@@ -39,8 +62,7 @@ export default function FilterChips({ activeCategory, onSelectCategory, loading,
       >
         {FILTER_CHIPS.map((chip) => {
           const isActive = activeCategory === chip.id
-          const activeBg =
-            chip.id === 'perto' ? '#0E9AA7' : CATEGORIES[chip.id]?.color || '#0E9AA7'
+          const { color } = getChipAccent(chip.id)
 
           return (
             <button
@@ -48,15 +70,24 @@ export default function FilterChips({ activeCategory, onSelectCategory, loading,
               type="button"
               disabled={loading}
               onClick={() => onSelectCategory(chip.id)}
-              style={isActive ? { backgroundColor: activeBg, borderColor: activeBg } : undefined}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition-all cursor-pointer border shadow-sm ${
+              style={isActive ? { backgroundColor: color, borderColor: color } : undefined}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition-all cursor-pointer border shadow-sm ${
                 isActive
-                  ? 'text-white shadow-md scale-[1.02]'
-                  : 'bg-white/95 backdrop-blur-sm text-[#0F2942] border-[#E7E0D3] hover:border-[#0E9AA7]/50 hover:bg-[#FAF8F5]'
+                  ? 'text-white shadow-md scale-[1.03]'
+                  : 'bg-white/95 backdrop-blur-sm text-[#0B1F3A] border-[#D4E4FA] hover:border-[#0070F3] hover:bg-[#F3F8FF]'
               } disabled:opacity-60`}
             >
               <ChipIcon id={chip.id} active={isActive} />
               <span>{chip.label}</span>
+              {chip.id === 'salvos' && savedCount > 0 && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
+                    isActive ? 'bg-white/25 text-white' : 'bg-[#FFE8F0] text-[#B51746]'
+                  }`}
+                >
+                  {savedCount}
+                </span>
+              )}
             </button>
           )
         })}
@@ -67,16 +98,13 @@ export default function FilterChips({ activeCategory, onSelectCategory, loading,
   // Estilo Stories (Mobile Feed)
   return (
     <div
-      className="flex items-start gap-3 overflow-x-auto no-scrollbar px-3.5 py-2.5"
+      className="flex items-start gap-2.5 overflow-x-auto no-scrollbar px-3.5 py-2.5"
       role="tablist"
       aria-label="Categorias da Ilha"
     >
       {FILTER_CHIPS.map((chip) => {
         const isActive = activeCategory === chip.id
-        const accentColor =
-          chip.id === 'perto' ? '#0E9AA7' : CATEGORIES[chip.id]?.color || '#0E9AA7'
-        const softBg =
-          chip.id === 'perto' ? '#E8F6F8' : CATEGORIES[chip.id]?.bgSoft || '#E8F6F8'
+        const { color, bgSoft } = getChipAccent(chip.id)
 
         return (
           <button
@@ -84,28 +112,34 @@ export default function FilterChips({ activeCategory, onSelectCategory, loading,
             type="button"
             disabled={loading}
             onClick={() => onSelectCategory(chip.id)}
-            className="group flex shrink-0 flex-col items-center gap-1.5 w-[64px] cursor-pointer disabled:opacity-60"
+            className="group relative flex shrink-0 flex-col items-center gap-1.5 w-[64px] cursor-pointer disabled:opacity-60"
           >
             <div
-              className={`flex h-14 w-14 items-center justify-center rounded-full p-[2.5px] transition-all duration-200 ${
+              className={`relative flex h-14 w-14 items-center justify-center rounded-full p-[2.5px] transition-all duration-200 ${
                 isActive ? 'scale-105 shadow-md' : 'group-active:scale-95'
               }`}
               style={{
                 background: isActive
-                  ? accentColor
-                  : `linear-gradient(135deg, ${accentColor}88, #E8982A88)`,
+                  ? color
+                  : `linear-gradient(135deg, ${color}, #FF9F1C)`,
               }}
             >
               <div
-                className="flex h-full w-full items-center justify-center rounded-full border-2 border-[#FAF8F5] transition-colors"
-                style={{ backgroundColor: isActive ? accentColor : softBg }}
+                className="flex h-full w-full items-center justify-center rounded-full border-2 border-white transition-colors"
+                style={{ backgroundColor: isActive ? color : bgSoft }}
               >
                 <ChipIcon id={chip.id} active={isActive} />
               </div>
+
+              {chip.id === 'salvos' && savedCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#F02D65] px-1 text-[10px] font-bold text-white ring-2 ring-white tabular-nums">
+                  {savedCount}
+                </span>
+              )}
             </div>
             <span
               className={`text-[11px] leading-tight text-center transition-colors ${
-                isActive ? 'font-bold text-[#0F2942]' : 'font-medium text-[#294661]'
+                isActive ? 'font-bold text-[#0070F3]' : 'font-semibold text-[#243E63]'
               }`}
             >
               {chip.label}

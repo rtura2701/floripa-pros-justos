@@ -1,5 +1,7 @@
 import {
   AlertTriangle,
+  ExternalLink,
+  Globe,
   Loader2,
   MapPin,
   Search,
@@ -7,29 +9,39 @@ import {
   X,
 } from 'lucide-react'
 import FilterChips from './FilterChips'
+import LiveStoriesBar from './LiveStoriesBar'
 import PlaceCard from './PlaceCard'
 
 const QUICK_PROMPTS = [
-  'Café perto da Lagoa',
-  'Praia da Joaquina',
+  'O que fazer agora com esse clima?',
+  'Onde comer ostras no pôr do sol',
+  'Café tranquilo na Lagoa',
   'Samba ou feirinha hoje',
-  'Trilha com mirante no Sul',
+  'Praia calma para banho hoje',
 ]
 
 export default function BottomSheet({
-  mobileView, // 'feed' | 'map'
+  mobileView,
   activeCategory,
   onSelectCategory,
+  seenStoryIds,
+  onOpenStory,
   query,
   onQueryChange,
   onSubmitQuery,
   loading,
   error,
   assistantReply,
+  assistantSources = [],
+  assistantGrounded = false,
   outOfIsland,
   hasGeminiKey,
+  liveWebSearch,
+  onToggleLiveWebSearch,
   places,
   selectedPlace,
+  savedIds,
+  onToggleSave,
   onSelectPlace,
   onViewOnMap,
   userLocation,
@@ -40,13 +52,13 @@ export default function BottomSheet({
     <aside
       className={`
         ${mobileView === 'feed' ? 'flex' : 'hidden'}
-        lg:flex flex-1 lg:flex-none flex-col h-full w-full lg:w-[430px] lg:shrink-0
-        bg-[#FAF8F5] lg:border-r lg:border-[#E7E0D3] lg:shadow-[6px_0_24px_-10px_rgba(15,41,66,0.08)]
+        lg:flex flex-1 lg:flex-none flex-col h-full w-full lg:w-[440px] lg:shrink-0
+        bg-[#F3F8FF] lg:border-r lg:border-[#D4E4FA] lg:shadow-[6px_0_24px_-10px_rgba(0,112,243,0.1)]
         overflow-hidden
       `}
     >
-      {/* Barra de Busca / IA fixa no topo do Feed */}
-      <div className="shrink-0 bg-[#FAF8F5]/95 backdrop-blur-md px-3.5 sm:px-4 pt-3 pb-2.5 border-b border-[#EBE6DC] space-y-2.5">
+      {/* Barra de Busca / Agente de Viagem IA */}
+      <div className="shrink-0 bg-white/95 backdrop-blur-md px-3.5 sm:px-4 pt-3 pb-2.5 border-b border-[#DCE8F8] space-y-2.5">
         <form
           onSubmit={(e) => {
             e.preventDefault()
@@ -55,24 +67,24 @@ export default function BottomSheet({
           className="flex items-center gap-2"
         >
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#556E85]" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#526B8D]" />
             <input
               type="text"
               value={query}
               onChange={(e) => onQueryChange(e.target.value)}
               placeholder={
                 hasGeminiKey
-                  ? 'Pergunte à IA ou busque na Ilha...'
-                  : 'Buscar praia, café, rolê na Ilha...'
+                  ? 'Pergunte ao Agente Floripa em tempo real...'
+                  : 'Buscar praia, ostras, café, rolê...'
               }
-              className="w-full rounded-full bg-white border border-[#E7E0D3] pl-10 pr-8 py-2.5 text-sm text-[#0F2942] placeholder:text-[#556E85]/70 shadow-2xs focus:outline-none focus:border-[#0E9AA7] focus:ring-2 focus:ring-[#0E9AA7]/20"
+              className="w-full rounded-full bg-[#F3F8FF] border border-[#D4E4FA] pl-10 pr-8 py-2.5 text-sm text-[#0B1F3A] placeholder:text-[#526B8D]/75 focus:outline-none focus:bg-white focus:border-[#0070F3] focus:ring-2 focus:ring-[#0070F3]/20"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => onQueryChange('')}
                 aria-label="Limpar busca"
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#556E85] hover:text-[#0F2942] cursor-pointer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#526B8D] hover:text-[#0B1F3A] cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -82,14 +94,14 @@ export default function BottomSheet({
           <button
             type="submit"
             disabled={loading || !query.trim()}
-            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-[#0E9AA7] hover:bg-[#0B828E] disabled:opacity-50 px-4 text-xs font-bold text-white shadow-sm transition-colors cursor-pointer"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-linear-to-r from-[#0070F3] to-[#0095E8] hover:opacity-95 disabled:opacity-50 px-4 text-xs font-bold text-white shadow-sm transition-opacity cursor-pointer"
           >
             {loading ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : hasGeminiKey ? (
               <>
-                <Sparkles className="h-3.5 w-3.5 text-[#FDF3E3]" />
-                <span>IA</span>
+                <Sparkles className="h-3.5 w-3.5 text-[#FFE09E]" />
+                <span>Agente</span>
               </>
             ) : (
               <span>Buscar</span>
@@ -97,8 +109,23 @@ export default function BottomSheet({
           </button>
         </form>
 
-        {/* Sugestões rápidas */}
+        {/* Sugestões rápidas + switch de busca web em tempo real */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          {hasGeminiKey && (
+            <button
+              type="button"
+              onClick={onToggleLiveWebSearch}
+              title="Pesquisa Google em tempo real nas respostas do Agente"
+              className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold border transition-colors cursor-pointer ${
+                liveWebSearch
+                  ? 'bg-[#E2F8F0] border-[#9CE5CC] text-[#007553]'
+                  : 'bg-[#F3F8FF] border-[#D4E4FA] text-[#526B8D]'
+              }`}
+            >
+              <Globe className="h-3 w-3" />
+              <span>Web ao vivo {liveWebSearch ? 'ON' : 'OFF'}</span>
+            </button>
+          )}
           {QUICK_PROMPTS.map((suggestion) => (
             <button
               key={suggestion}
@@ -107,7 +134,7 @@ export default function BottomSheet({
                 onQueryChange(suggestion)
                 onSubmitQuery(suggestion)
               }}
-              className="shrink-0 rounded-full bg-white border border-[#E7E0D3] px-3 py-1 text-[11px] font-medium text-[#294661] hover:border-[#0E9AA7] hover:text-[#0E9AA7] transition-colors cursor-pointer"
+              className="shrink-0 rounded-full bg-[#F3F8FF] border border-[#D4E4FA] px-3 py-1 text-[11px] font-semibold text-[#243E63] hover:border-[#0070F3] hover:text-[#0070F3] transition-colors cursor-pointer"
             >
               {suggestion}
             </button>
@@ -117,63 +144,95 @@ export default function BottomSheet({
 
       {/* Feed rolável */}
       <div className="flex-1 overflow-y-auto pb-24 lg:pb-6">
-        {/* Stories de categorias no Mobile */}
-        <div className="lg:hidden border-b border-[#EBE6DC] bg-[#FAF8F5]">
+        {/* Stories ao vivo estilo Instagram */}
+        <LiveStoriesBar seenStoryIds={seenStoryIds} onOpenStory={onOpenStory} />
+
+        {/* Chips de filtro rápido no Mobile Feed */}
+        <div className="lg:hidden bg-white/80 border-b border-[#DCE8F8] px-2.5 py-1.5">
           <FilterChips
-            variant="stories"
+            variant="pills"
             activeCategory={activeCategory}
             onSelectCategory={onSelectCategory}
             loading={loading}
+            savedCount={savedIds.size}
           />
         </div>
 
         <div className="px-3 sm:px-4 py-3.5 space-y-4">
-          {/* Banner discreto para ativar Gemini IA */}
+          {/* Banner para ativar Agente IA com pesquisa em tempo real */}
           {!hasGeminiKey && (
             <button
               type="button"
               onClick={onOpenSettings}
-              className="flex w-full items-center justify-between rounded-2xl bg-[#FDF3E3]/85 border border-[#F6D9AE] px-3.5 py-2 text-left text-[11px] text-[#8C4E0E] hover:bg-[#FDF3E3] transition-colors cursor-pointer"
+              className="flex w-full items-center justify-between rounded-2xl bg-linear-to-r from-[#E5F1FF] via-[#F3F8FF] to-[#FFF5DF] border border-[#B8D7FF] px-3.5 py-2.5 text-left text-[11.5px] text-[#0B1F3A] hover:border-[#0070F3] transition-colors cursor-pointer shadow-2xs"
             >
-              <span className="flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-[#E8982A] shrink-0" />
-                <span>Ative a Gemini API gratuita para pedir roteiros em texto livre</span>
+              <span className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-[#0070F3] shrink-0" />
+                <span>
+                  Quer um <strong>Agente de Viagem em tempo real</strong> (Gemini + Google)?
+                </span>
               </span>
-              <span className="font-bold underline shrink-0 ml-2">Configurar</span>
+              <span className="font-bold text-[#005AD6] underline shrink-0 ml-2">Ativar</span>
             </button>
           )}
 
           {/* Erro amigável */}
           {error && (
-            <div className="flex items-start gap-2.5 rounded-2xl bg-[#FCECEB] border border-[#F3C5C3] p-3.5 text-xs text-[#9E332E]">
+            <div className="flex items-start gap-2.5 rounded-2xl bg-[#FFE8F0] border border-[#FFB3C9] p-3.5 text-xs text-[#B51746]">
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
-              <p className="leading-relaxed">{error}</p>
+              <p className="leading-relaxed font-medium">{error}</p>
             </div>
           )}
 
-          {/* Resposta do assistente / aviso fora da Ilha */}
+          {/* Resposta do Agente de Viagem + Fontes em tempo real */}
           {assistantReply && (
             <div
-              className={`rounded-2xl border p-3.5 text-xs leading-relaxed ${
+              className={`rounded-2xl border p-3.5 text-xs leading-relaxed space-y-2 ${
                 outOfIsland
-                  ? 'bg-[#FDF3E3] border-[#F6D9AE] text-[#8C4E0E]'
-                  : 'bg-[#E8F6F8]/85 border-[#BBE6EB] text-[#0F2942]'
+                  ? 'bg-[#FFF5DF] border-[#FFE09E] text-[#9B5104]'
+                  : 'bg-white border-[#B8D7FF] text-[#0B1F3A] shadow-xs'
               }`}
             >
-              <div className="flex items-center gap-1.5 font-bold mb-1">
-                {outOfIsland ? (
-                  <>
-                    <MapPin className="h-3.5 w-3.5 text-[#E8982A]" />
-                    <span>Atenção — Foco exclusivo na Ilha</span>
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="h-3.5 w-3.5 text-[#0E9AA7]" />
-                    <span>Floripa pros Justos recomenda</span>
-                  </>
+              <div className="flex items-center justify-between gap-2 font-bold">
+                <div className="flex items-center gap-1.5">
+                  {outOfIsland ? (
+                    <>
+                      <MapPin className="h-3.5 w-3.5 text-[#FF9F1C]" />
+                      <span>Foco exclusivo na Ilha de Floripa</span>
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-3.5 w-3.5 text-[#0070F3]" />
+                      <span>Agente Floripa pros Justos</span>
+                    </>
+                  )}
+                </div>
+                {assistantGrounded && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#E2F8F0] px-2 py-0.5 text-[10px] font-bold text-[#007553]">
+                    <Globe className="h-2.5 w-2.5" />
+                    Web em tempo real
+                  </span>
                 )}
               </div>
-              <p>{assistantReply}</p>
+              <p className="text-[#243E63]">{assistantReply}</p>
+
+              {assistantSources.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#E5F1FF]">
+                  <span className="text-[10px] font-bold text-[#526B8D]">Fontes:</span>
+                  {assistantSources.map((src) => (
+                    <a
+                      key={src.url}
+                      href={src.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full bg-[#F3F8FF] border border-[#D4E4FA] px-2 py-0.5 text-[10px] font-semibold text-[#005AD6] hover:underline max-w-[180px] truncate"
+                    >
+                      <span className="truncate">{src.title}</span>
+                      <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+                    </a>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -183,19 +242,19 @@ export default function BottomSheet({
               {[1, 2].map((i) => (
                 <div
                   key={i}
-                  className="rounded-3xl bg-white border border-[#EBE6DC] overflow-hidden animate-pulse"
+                  className="rounded-3xl bg-white border border-[#DCE8F8] overflow-hidden animate-pulse"
                 >
                   <div className="flex items-center gap-3 px-4 py-3">
-                    <div className="h-10 w-10 rounded-full bg-[#F3EFE7]" />
+                    <div className="h-10 w-10 rounded-full bg-[#E5F1FF]" />
                     <div className="space-y-1.5 flex-1">
-                      <div className="h-4 w-1/2 rounded bg-[#F3EFE7]" />
-                      <div className="h-3 w-1/3 rounded bg-[#FAF8F5]" />
+                      <div className="h-4 w-1/2 rounded bg-[#E5F1FF]" />
+                      <div className="h-3 w-1/3 rounded bg-[#F3F8FF]" />
                     </div>
                   </div>
-                  <div className="h-52 bg-[#F3EFE7]" />
+                  <div className="h-52 bg-[#E5F1FF]" />
                   <div className="p-4 space-y-2.5">
-                    <div className="h-4 w-full rounded bg-[#FAF8F5]" />
-                    <div className="h-4 w-4/5 rounded bg-[#FAF8F5]" />
+                    <div className="h-4 w-full rounded bg-[#F3F8FF]" />
+                    <div className="h-4 w-4/5 rounded bg-[#F3F8FF]" />
                   </div>
                 </div>
               ))}
@@ -210,6 +269,8 @@ export default function BottomSheet({
                   key={place.id}
                   place={place}
                   isSelected={selectedPlace?.id === place.id}
+                  isSaved={savedIds.has(place.id)}
+                  onToggleSave={onToggleSave}
                   userLocation={userLocation}
                   onSelect={onSelectPlace}
                   onViewOnMap={onViewOnMap}
@@ -224,14 +285,17 @@ export default function BottomSheet({
 
           {/* Estado vazio */}
           {!loading && places.length === 0 && !error && !outOfIsland && (
-            <div className="rounded-3xl bg-white border border-[#E7E0D3] p-6 text-center space-y-2">
-              <MapPin className="h-8 w-8 mx-auto text-[#0E9AA7]" />
-              <h3 className="font-editorial text-base font-bold text-[#0F2942]">
-                Nenhum local encontrado na Ilha
+            <div className="rounded-3xl bg-white border border-[#D4E4FA] p-6 text-center space-y-2">
+              <MapPin className="h-8 w-8 mx-auto text-[#0070F3]" />
+              <h3 className="font-editorial text-base font-bold text-[#0B1F3A]">
+                {activeCategory === 'salvos'
+                  ? 'Seu roteiro ainda está vazio'
+                  : 'Nenhum local encontrado na Ilha'}
               </h3>
-              <p className="text-xs text-[#556E85] leading-relaxed">
-                Tente outro termo ou toque em uma das categorias acima (Praias, Café, Bar & Samba,
-                Feirinha, Outdoor).
+              <p className="text-xs text-[#526B8D] leading-relaxed">
+                {activeCategory === 'salvos'
+                  ? 'Toque no ícone de marcador nos posts para salvar praias, cafés e rolês no seu roteiro.'
+                  : 'Tente outro termo ou toque em uma das categorias acima.'}
               </p>
             </div>
           )}
