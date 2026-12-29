@@ -15,7 +15,6 @@ function isRelevantWikiResult(title, extract, placeName) {
 
   if (!normTitle || !normExtract) return false
 
-  // Must either mention Florianopolis / Santa Catarina OR match a multi-word place name closely
   const geoMatch =
     normExtract.includes('florianopolis') ||
     normExtract.includes('santa catarina') ||
@@ -24,7 +23,11 @@ function isRelevantWikiResult(title, extract, placeName) {
 
   const tokens = normPlace
     .split(/\s+/)
-    .filter((w) => w.length > 3 && !['praia', 'lagoa', 'cafe', 'bar', 'feira', 'trilha', 'mirante'].includes(w))
+    .filter(
+      (w) =>
+        w.length > 3 &&
+        !['praia', 'lagoa', 'cafe', 'bar', 'feira', 'trilha', 'mirante', 'parque', 'trapiche'].includes(w)
+    )
 
   const nameMatch = tokens.some((token) => normTitle.includes(token))
 
@@ -67,7 +70,7 @@ async function queryWikipediaLang(lang, searchQuery, placeName) {
   return null
 }
 
-async function queryWikimediaCommons(searchQuery, placeName) {
+async function queryWikimediaCommonsGallery(searchQuery, placeName, limit = 6) {
   const url = new URL('https://commons.wikimedia.org/w/api.php')
   url.searchParams.set('action', 'query')
   url.searchParams.set('format', 'json')
@@ -75,22 +78,23 @@ async function queryWikimediaCommons(searchQuery, placeName) {
   url.searchParams.set('generator', 'search')
   url.searchParams.set('gsrnamespace', '6')
   url.searchParams.set('gsrsearch', searchQuery)
-  url.searchParams.set('gsrlimit', '5')
+  url.searchParams.set('gsrlimit', String(limit))
   url.searchParams.set('prop', 'imageinfo')
   url.searchParams.set('iiprop', 'url|mime')
   url.searchParams.set('iiurlwidth', '900')
 
   const res = await fetch(url.toString())
-  if (!res.ok) return null
+  if (!res.ok) return []
   const data = await res.json()
   const pages = Object.values(data?.query?.pages || {})
-  if (!pages.length) return null
+  if (!pages.length) return []
 
   const normPlace = normalizeText(placeName)
   const significantTokens = normPlace
     .split(/\s+/)
-    .filter((t) => t.length > 3 && !['praia', 'lagoa', 'ilha'].includes(t))
+    .filter((t) => t.length > 3 && !['praia', 'lagoa', 'ilha', 'morro', 'mirante'].includes(t))
 
+  const urls = []
   for (const page of pages) {
     const info = page.imageinfo?.[0]
     const mime = info?.mime || ''
@@ -98,68 +102,78 @@ async function queryWikimediaCommons(searchQuery, placeName) {
       continue
     }
     const normTitle = normalizeText(page.title)
+    if (normTitle.includes('map') || normTitle.includes('flag') || normTitle.includes('brasao')) {
+      continue
+    }
     const hasGeo =
       normTitle.includes('florianopolis') ||
       normTitle.includes('santa catarina') ||
       significantTokens.some((tok) => normTitle.includes(tok))
 
-    if (hasGeo && (info.thumburl || info.url)) {
-      return info.thumburl || info.url
+    const img = info.thumburl || info.url
+    if (hasGeo && img && !urls.includes(img)) {
+      urls.push(img)
     }
   }
-  return null
+  return urls
 }
 
-export async function fetchWikiDetails(placeName, category = 'praia') {
-  const cacheKey = `${normalizeText(placeName)}::${category}`
+export async function fetchWikiDetails(placeName, category = 'praia', customQuery = null) {
+  const effectiveName = (customQuery || placeName || '').trim()
+  const cacheKey = `${normalizeText(effectiveName)}::${category}`
   if (WIKI_CACHE.has(cacheKey)) {
     return WIKI_CACHE.get(cacheKey)
   }
 
-  // Only search Wikipedia/Commons aggressively for landmarks, beaches, neighborhoods, outdoor spots
-  // For small shops/bars/cafes we still try, but avoid returning unrelated articles
-  const queries = [`${placeName} Florianópolis`, `${placeName} Santa Catarina`]
+  const queries = [`${effectiveName} Florianópolis`, `${effectiveName} Santa Catarina`]
 
-  let result = { summary: null, imageUrl: null, sourceLang: null }
+  let summary = null
+  const images = []
+
+  const addImage = (url) => {
+    if (url && !images.includes(url)) {
+      images.push(url)
+    }
+  }
 
   try {
-    // 1. Portuguese Wikipedia
+    // 1. Wikipedia PT
     for (const q of queries) {
-      const pt = await queryWikipediaLang('pt', q, placeName)
+      const pt = await queryWikipediaLang('pt', q, effectiveName)
       if (pt) {
-        result.summary = pt.extract || null
-        result.imageUrl = pt.imageUrl || null
-        result.sourceLang = 'pt'
+        if (pt.extract) summary = pt.extract
+        addImage(pt.imageUrl)
         break
       }
     }
 
-    // 2. Fallback to English Wikipedia if missing summary or image
-    if (!result.summary || !result.imageUrl) {
-      const en = await queryWikipediaLang('en', `${placeName} Florianopolis`, placeName)
+    // 2. Fallback Wikipedia EN
+    if (!summary || images.length === 0) {
+      const en = await queryWikipediaLang('en', `${effectiveName} Florianopolis`, effectiveName)
       if (en) {
-        if (!result.summary && en.extract) {
-          result.summary = en.extract
-          result.sourceLang = 'en'
-        }
-        if (!result.imageUrl && en.imageUrl) {
-          result.imageUrl = en.imageUrl
-        }
+        if (!summary && en.extract) summary = en.extract
+        addImage(en.imageUrl)
       }
     }
 
-    // 3. Fallback to Wikimedia Commons for photo
-    if (!result.imageUrl) {
-      const commonsUrl = await queryWikimediaCommons(
-        `${placeName} Florianópolis`,
-        placeName
-      )
-      if (commonsUrl) {
-        result.imageUrl = commonsUrl
-      }
+    // 3. Galeria Wikimedia Commons (para ter até 3 cartões-postais reais por lugar!)
+    const commonsImages = await queryWikimediaCommonsGallery(
+      `${effectiveName} Florianópolis`,
+      effectiveName,
+      7
+    )
+    for (const url of commonsImages) {
+      addImage(url)
+      if (images.length >= 3) break
     }
   } catch {
-    // Fail silently and let PlaceCard render editorial fallback placeholder
+    // Fail silently and let UI use editorial fallback
+  }
+
+  const result = {
+    summary,
+    imageUrl: images[0] || null,
+    images,
   }
 
   WIKI_CACHE.set(cacheKey, result)

@@ -5,6 +5,8 @@ import {
   CalendarDays,
   Camera,
   Car,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Coffee,
   Compass,
@@ -70,16 +72,18 @@ export default function PlaceCard({
 }) {
   const cat = CATEGORIES[place.category] || CATEGORIES.praia
 
-  const [wiki, setWiki] = useState({ loading: true, imageUrl: null, summary: null })
+  const [wiki, setWiki] = useState({ loading: true, images: [], summary: null })
   const [weather, setWeather] = useState({ loading: true, data: null })
-  const [failedImageUrl, setFailedImageUrl] = useState(null)
+  const [failedUrls, setFailedUrls] = useState(() => new Set())
+  const [photoIdx, setPhotoIdx] = useState(0)
 
   useEffect(() => {
     let active = true
 
-    fetchWikiDetails(place.name, place.category).then((res) => {
+    fetchWikiDetails(place.name, place.category, place.wikiQuery).then((res) => {
       if (!active) return
-      setWiki({ loading: false, imageUrl: res.imageUrl, summary: res.summary })
+      const imgs = res.images?.length ? res.images : res.imageUrl ? [res.imageUrl] : []
+      setWiki({ loading: false, images: imgs, summary: res.summary })
     })
 
     fetchLocalWeather(place.lat, place.lon)
@@ -95,7 +99,7 @@ export default function PlaceCard({
     return () => {
       active = false
     }
-  }, [place.id, place.name, place.category, place.lat, place.lon])
+  }, [place.id, place.name, place.wikiQuery, place.category, place.lat, place.lon])
 
   const distanceText = userLocation
     ? formatDistance(haversineKm(userLocation.lat, userLocation.lon, place.lat, place.lon))
@@ -119,10 +123,21 @@ export default function PlaceCard({
     `${place.name} Florianópolis`
   )}`
 
-  const showPhoto = Boolean(wiki.imageUrl && failedImageUrl !== wiki.imageUrl)
+  const validImages = (wiki.images || []).filter((u) => !failedUrls.has(u))
+  const safePhotoIdx = validImages.length ? photoIdx % validImages.length : 0
+  const activePhoto = validImages[safePhotoIdx] || null
+  const showPhoto = Boolean(activePhoto)
   const windAdvice = weather.data
     ? getWindAdviceForRegion(place.region, weather.data.windSpeed, weather.data.windDir)
     : null
+
+  const markImageFailed = (url) => {
+    setFailedUrls((prev) => {
+      const next = new Set(prev)
+      next.add(url)
+      return next
+    })
+  }
 
   if (compact) {
     return (
@@ -134,9 +149,9 @@ export default function PlaceCard({
           <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-[#F3F8FF] border border-[#D4E4FA]">
             {showPhoto ? (
               <img
-                src={wiki.imageUrl}
+                src={activePhoto}
                 alt={place.name}
-                onError={() => setFailedImageUrl(wiki.imageUrl)}
+                onError={() => markImageFailed(activePhoto)}
                 className="h-full w-full object-cover"
               />
             ) : (
@@ -301,16 +316,16 @@ export default function PlaceCard({
         </div>
       </div>
 
-      {/* 2. Foto protagonista */}
+      {/* 2. Foto protagonista / Carrossel estilo Instagram */}
       <div className="relative h-56 sm:h-52 w-full overflow-hidden bg-[#E5F1FF]">
         {wiki.loading ? (
           <div className="h-full w-full animate-pulse bg-linear-to-br from-[#E5F1FF] via-[#F3F8FF] to-[#FFEED4]" />
         ) : showPhoto ? (
           <img
-            src={wiki.imageUrl}
+            src={activePhoto}
             alt={place.name}
             loading="lazy"
-            onError={() => setFailedImageUrl(wiki.imageUrl)}
+            onError={() => markImageFailed(activePhoto)}
             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
         ) : (
@@ -343,6 +358,43 @@ export default function PlaceCard({
         )}
 
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-linear-to-t from-[#0B1F3A]/60 to-transparent" />
+
+        {/* Controles do carrossel quando houver 2+ fotos reais */}
+        {validImages.length > 1 && (
+          <div onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() =>
+                setPhotoIdx((i) => (i - 1 + validImages.length) % validImages.length)
+              }
+              aria-label="Foto anterior"
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-xs hover:bg-black/65 cursor-pointer"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setPhotoIdx((i) => (i + 1) % validImages.length)}
+              aria-label="Próxima foto"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-xs hover:bg-black/65 cursor-pointer"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+            <span className="absolute top-3 right-3 rounded-full bg-black/55 backdrop-blur-xs px-2 py-0.5 text-[10px] font-bold text-white tabular-nums">
+              {safePhotoIdx + 1}/{validImages.length}
+            </span>
+            <div className="pointer-events-none absolute bottom-11 left-1/2 -translate-x-1/2 flex items-center gap-1">
+              {validImages.map((u, idx) => (
+                <span
+                  key={u}
+                  className={`h-1.5 rounded-full transition-all ${
+                    idx === safePhotoIdx ? 'w-3.5 bg-white' : 'w-1.5 bg-white/55'
+                  }`}
+                />
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Badges superiores: Fase do Sol (Mirantes) / Vibe / Preço */}
         <div className="absolute top-3 left-3 right-3 flex flex-wrap items-center gap-1.5">

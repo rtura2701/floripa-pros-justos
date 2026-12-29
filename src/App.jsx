@@ -477,6 +477,10 @@ export default function App() {
         story={activeStory}
         stories={ISLAND_STORIES}
         hasGeminiKey={hasGeminiKey}
+        savedIds={savedIds}
+        likedIds={likedIds}
+        onToggleSave={handleToggleSave}
+        onToggleLike={handleToggleLike}
         onClose={() => setActiveStory(null)}
         onSelectStory={handleOpenStory}
         onAskAgentFromStory={(prompt, fallbackCategory) => {
