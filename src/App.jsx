@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { LayoutGrid, Map as MapIcon } from 'lucide-react'
 import BottomSheet from './components/BottomSheet'
 import FilterChips from './components/FilterChips'
 import MapView from './components/MapView'
+import PlaceCard from './components/PlaceCard'
 import SettingsModal from './components/SettingsModal'
 import TopBar from './components/TopBar'
 import { ISLAND_BOUNDS, isInsideIsland } from './constants/island'
@@ -32,7 +34,8 @@ export default function App() {
   const [gpsFlyTrigger, setGpsFlyTrigger] = useState(0)
   const [toastMsg, setToastMsg] = useState('')
 
-  const [sheetState, setSheetState] = useState('collapsed')
+  // Mobile começa no Feed estilo Instagram; Desktop exibe Feed lateral + Mapa juntos
+  const [mobileView, setMobileView] = useState('feed')
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [hasGeminiKey, setHasGeminiKey] = useState(() => Boolean(getStoredGeminiKey().key))
 
@@ -117,10 +120,6 @@ export default function App() {
       setSelectedPlace(null)
       setLoading(true)
 
-      if (window.innerWidth < 1024 && sheetState === 'collapsed') {
-        setSheetState('half')
-      }
-
       let loc = userLocation
       if (categoryId === 'perto' && !loc) {
         loc = await requestGps()
@@ -140,7 +139,7 @@ export default function App() {
         setLoading(false)
       }
     },
-    [userLocation, requestGps, sheetState]
+    [userLocation, requestGps]
   )
 
   const executeSearch = useCallback(
@@ -154,10 +153,6 @@ export default function App() {
       setAssistantReply('')
       setSelectedPlace(null)
       setLoading(true)
-
-      if (window.innerWidth < 1024 && sheetState === 'collapsed') {
-        setSheetState('half')
-      }
 
       const { key } = getStoredGeminiKey()
 
@@ -195,7 +190,7 @@ export default function App() {
         setLoading(false)
       }
     },
-    [userLocation, sheetState]
+    [userLocation]
   )
 
   const handleSubmitQuery = useCallback(
@@ -210,21 +205,22 @@ export default function App() {
     [executeSearch]
   )
 
-  const handleSelectPlace = useCallback(
-    (place) => {
-      setSelectedPlace(place)
-      if (window.innerWidth < 1024 && sheetState === 'collapsed') {
-        setSheetState('half')
+  const handleSelectPlace = useCallback((place) => {
+    setSelectedPlace(place)
+    setTimeout(() => {
+      const el = cardRefs.current.get(place.id)
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
       }
-      setTimeout(() => {
-        const el = cardRefs.current.get(place.id)
-        if (el) {
-          el.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-        }
-      }, 120)
-    },
-    [sheetState]
-  )
+    }, 100)
+  }, [])
+
+  const handleViewOnMap = useCallback((place) => {
+    setSelectedPlace(place)
+    setMobileView('map')
+  }, [])
+
+  const activeMapCard = selectedPlace || places[0] || null
 
   return (
     <div className="flex h-[100dvh] w-full flex-col overflow-hidden bg-[#FAF8F5]">
@@ -238,11 +234,12 @@ export default function App() {
         hasGeminiKey={hasGeminiKey}
       />
 
-      {/* Área principal: Sidebar fixa no desktop + Mapa ocupando todo o restante; BottomSheet flutuante no mobile */}
+      {/* Área principal: Mobile alterna Feed <-> Mapa; Desktop exibe Feed lateral + Mapa */}
       <main className="relative flex flex-1 overflow-hidden">
         <BottomSheet
-          sheetState={sheetState}
-          onChangeSheetState={setSheetState}
+          mobileView={mobileView}
+          activeCategory={activeCategory}
+          onSelectCategory={handleSelectCategory}
           query={query}
           onQueryChange={setQuery}
           onSubmitQuery={handleSubmitQuery}
@@ -254,17 +251,24 @@ export default function App() {
           places={places}
           selectedPlace={selectedPlace}
           onSelectPlace={handleSelectPlace}
+          onViewOnMap={handleViewOnMap}
           userLocation={userLocation}
           cardRefs={cardRefs}
           onOpenSettings={() => setSettingsOpen(true)}
         />
 
         {/* Mapa + Chips Flutuantes */}
-        <section className="relative z-0 flex-1 h-full w-full overflow-hidden">
-          {/* Chips de Filtro Rápido */}
+        <section
+          className={`
+            ${mobileView === 'map' ? 'flex' : 'hidden'}
+            lg:flex relative z-0 flex-1 h-full w-full overflow-hidden
+          `}
+        >
+          {/* Chips de Filtro Rápido sobre o Mapa */}
           <div className="pointer-events-none absolute inset-x-0 top-3 z-[450] px-3 sm:px-4">
             <div className="pointer-events-auto max-w-full">
               <FilterChips
+                variant="pills"
                 activeCategory={activeCategory}
                 onSelectCategory={handleSelectCategory}
                 loading={loading}
@@ -272,23 +276,82 @@ export default function App() {
             </div>
           </div>
 
-          {/* Toast discreto (GPS / avisos) */}
-          {toastMsg && (
-            <div className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 z-[460] w-[90%] max-w-sm">
-              <div className="rounded-full bg-[#0F2942]/92 backdrop-blur-sm px-4 py-2 text-center text-xs font-medium text-white shadow-lg">
-                {toastMsg}
-              </div>
-            </div>
-          )}
-
           <MapView
             places={places}
             selectedPlace={selectedPlace}
             onSelectPlace={handleSelectPlace}
             userLocation={userLocation}
             gpsFlyTrigger={gpsFlyTrigger}
+            visible={mobileView === 'map' || (typeof window !== 'undefined' && window.innerWidth >= 1024)}
           />
+
+          {/* Preview compacto do pino selecionado no modo Mapa Mobile */}
+          {activeMapCard && (
+            <div className="lg:hidden absolute inset-x-3 bottom-20 z-[500]">
+              <PlaceCard
+                place={activeMapCard}
+                isSelected={true}
+                userLocation={userLocation}
+                onSelect={() => setMobileView('feed')}
+                compact={true}
+              />
+            </div>
+          )}
         </section>
+
+        {/* Toast discreto (GPS / avisos) */}
+        {toastMsg && (
+          <div className="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-[700] w-[90%] max-w-sm">
+            <div className="rounded-full bg-[#0F2942]/92 backdrop-blur-sm px-4 py-2 text-center text-xs font-medium text-white shadow-lg">
+              {toastMsg}
+            </div>
+          </div>
+        )}
+
+        {/* Alternador flutuante Mobile: Feed (estilo Instagram) | Mapa */}
+        <div className="lg:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-[600]">
+          <div
+            className="flex items-center gap-1 rounded-full bg-[#0F2942]/95 backdrop-blur-md p-1 shadow-[0_10px_28px_-6px_rgba(15,41,66,0.45)] border border-white/15"
+            role="tablist"
+            aria-label="Modo de visualização"
+          >
+            <button
+              type="button"
+              onClick={() => setMobileView('feed')}
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
+                mobileView === 'feed'
+                  ? 'bg-white text-[#0F2942] shadow-sm'
+                  : 'text-white/85 hover:text-white'
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>Feed</span>
+              {places.length > 0 && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
+                    mobileView === 'feed'
+                      ? 'bg-[#E8F6F8] text-[#0B828E]'
+                      : 'bg-white/15 text-white'
+                  }`}
+                >
+                  {places.length}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileView('map')}
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
+                mobileView === 'map'
+                  ? 'bg-[#0E9AA7] text-white shadow-sm'
+                  : 'text-white/85 hover:text-white'
+              }`}
+            >
+              <MapIcon className="h-3.5 w-3.5" />
+              <span>Mapa</span>
+            </button>
+          </div>
+        </div>
       </main>
 
       <SettingsModal

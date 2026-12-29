@@ -68,36 +68,37 @@ const USER_LOCATION_ICON = L.divIcon({
   `,
 })
 
-function MapController({ places, selectedPlace, userLocation, resetTrigger }) {
+function MapController({ places, selectedPlace, userLocation, resetTrigger, visible }) {
   const map = useMap()
 
-  // Garante redimensionamento limpo entre mobile/desktop
+  // Garante redimensionamento limpo entre mobile/desktop e troca de aba Feed <-> Mapa
   useEffect(() => {
+    if (!visible) return
     const timer = setTimeout(() => {
       map.invalidateSize()
-    }, 220)
+    }, 180)
     return () => clearTimeout(timer)
-  }, [map])
+  }, [map, visible])
 
-  // Centraliza no pino selecionado (com leve offset para baixo em mobile por causa do bottom sheet)
+  // Centraliza no pino selecionado
   useEffect(() => {
-    if (!selectedPlace) return
+    if (!selectedPlace || !visible) return
     const isMobile = window.innerWidth < 1024
     const targetZoom = Math.max(map.getZoom(), 13)
     if (isMobile) {
-      map.flyTo([selectedPlace.lat - 0.012, selectedPlace.lon], targetZoom, {
-        duration: 0.65,
+      map.flyTo([selectedPlace.lat - 0.01, selectedPlace.lon], targetZoom, {
+        duration: 0.6,
       })
     } else {
       map.flyTo([selectedPlace.lat, selectedPlace.lon], targetZoom, {
-        duration: 0.65,
+        duration: 0.6,
       })
     }
-  }, [selectedPlace, map])
+  }, [selectedPlace, map, visible])
 
   // Ajusta bounds quando chega uma nova lista de locais
   useEffect(() => {
-    if (!places || places.length === 0 || selectedPlace) return
+    if (!places || places.length === 0 || selectedPlace || !visible) return
     if (places.length === 1) {
       map.flyTo([places[0].lat, places[0].lon], 13, { duration: 0.6 })
       return
@@ -106,14 +107,14 @@ function MapController({ places, selectedPlace, userLocation, resetTrigger }) {
     if (bounds.isValid()) {
       map.fitBounds(bounds, { padding: [48, 48], maxZoom: 14, animate: true })
     }
-  }, [places, map, selectedPlace])
+  }, [places, map, selectedPlace, visible])
 
   // Centraliza no GPS se solicitado
   useEffect(() => {
-    if (userLocation && resetTrigger > 0) {
+    if (userLocation && resetTrigger > 0 && visible) {
       map.flyTo([userLocation.lat, userLocation.lon], 14, { duration: 0.7 })
     }
-  }, [userLocation, resetTrigger, map])
+  }, [userLocation, resetTrigger, map, visible])
 
   return null
 }
@@ -125,7 +126,7 @@ function ResetIslandButton() {
       type="button"
       onClick={() => map.flyTo(ISLAND_BOUNDS.center, 11, { duration: 0.6 })}
       title="Enquadrar toda a Ilha de Florianópolis"
-      className="absolute right-3 bottom-36 lg:bottom-6 z-[400] flex items-center gap-1.5 rounded-full bg-white/95 backdrop-blur-sm border border-[#E7E0D3] px-3 py-2 text-xs font-semibold text-[#0F2942] shadow-md hover:border-[#0E9AA7] hover:text-[#0E9AA7] transition-colors cursor-pointer"
+      className="absolute right-3 top-[64px] z-[400] flex items-center gap-1.5 rounded-full bg-white/95 backdrop-blur-sm border border-[#E7E0D3] px-3 py-2 text-xs font-semibold text-[#0F2942] shadow-md hover:border-[#0E9AA7] hover:text-[#0E9AA7] transition-colors cursor-pointer"
     >
       <Compass className="h-3.5 w-3.5 text-[#0E9AA7]" />
       <span className="hidden sm:inline">Ver toda a Ilha</span>
@@ -139,6 +140,7 @@ export default function MapView({
   onSelectPlace,
   userLocation,
   gpsFlyTrigger,
+  visible = true,
 }) {
   const markerIcons = useMemo(() => {
     const map = new Map()
@@ -172,6 +174,7 @@ export default function MapView({
           selectedPlace={selectedPlace}
           userLocation={userLocation}
           resetTrigger={gpsFlyTrigger}
+          visible={visible}
         />
 
         <ResetIslandButton />
