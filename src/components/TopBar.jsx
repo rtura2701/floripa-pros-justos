@@ -5,7 +5,6 @@ import {
   CloudLightning,
   CloudRain,
   CloudSun,
-  Compass,
   Loader2,
   LocateFixed,
   Settings,
@@ -47,8 +46,12 @@ export default function TopBar({
     <header className="relative z-30 flex items-center justify-between gap-2 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-[#E7E0D3] px-3 sm:px-5 py-2.5 shadow-[0_2px_12px_-4px_rgba(15,41,66,0.08)]">
       {/* Marca */}
       <div className="flex items-center gap-2 shrink-0">
-        <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-[#0E9AA7] text-white shadow-sm">
-          <Compass className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={2.2} />
+        <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-white border border-[#E7E0D3] p-1 shadow-xs">
+          <img
+            src="/logo.png"
+            alt="Logo IlhaGuia"
+            className="h-full w-full object-contain"
+          />
         </div>
         <div>
           <div className="flex items-center gap-1.5">
