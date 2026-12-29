@@ -32,6 +32,68 @@ export function clearGeminiKey() {
   localStorage.removeItem(GEMINI_STORAGE_KEY)
 }
 
+export async function testGeminiKey(candidateKey) {
+  const key = (candidateKey || '').trim() || getStoredGeminiKey().key
+  if (!key) {
+    return { ok: false, message: 'Cole uma chave da Gemini API antes de testar.' }
+  }
+
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+    key
+  )}`
+
+  const runProbe = async (withSearch) => {
+    const body = {
+      contents: [{ role: 'user', parts: [{ text: 'Responda apenas: OK' }] }],
+      generationConfig: { temperature: 0 },
+    }
+    if (withSearch) {
+      body.tools = [{ google_search: {} }]
+    }
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    return res
+  }
+
+  try {
+    const searchRes = await runProbe(true)
+    if (searchRes.ok) {
+      return {
+        ok: true,
+        searchSupported: true,
+        message: 'Tudo certo! Agente Gemini + Pesquisa Google ao vivo ativos.',
+      }
+    }
+
+    if (searchRes.status === 401 || searchRes.status === 403) {
+      return { ok: false, message: 'Chave inválida ou sem permissão no Google AI Studio.' }
+    }
+
+    const plainRes = await runProbe(false)
+    if (plainRes.ok) {
+      return {
+        ok: true,
+        searchSupported: false,
+        message: 'Chave válida! Agente Gemini ativo (sem busca web neste projeto).',
+      }
+    }
+
+    const errJson = await plainRes.json().catch(() => ({}))
+    return {
+      ok: false,
+      message: errJson?.error?.message || `Erro ao validar chave (HTTP ${plainRes.status}).`,
+    }
+  } catch {
+    return {
+      ok: false,
+      message: 'Falha de rede ao testar a Gemini API. Confira sua conexão.',
+    }
+  }
+}
+
 const SYSTEM_PROMPT = `Você é o Agente de Viagem em Tempo Real do "Floripa pros Justos", especialista EXCLUSIVAMENTE na Ilha de Santa Catarina (Florianópolis - SC, Brasil).
 
 REGRAS GEOGRÁFICAS RÍGIDAS:

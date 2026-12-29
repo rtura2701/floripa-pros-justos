@@ -1,16 +1,23 @@
 import { useEffect, useState } from 'react'
 import {
+  AlertCircle,
   CheckCircle2,
   ExternalLink,
   Eye,
   EyeOff,
   Globe,
   KeyRound,
+  Loader2,
   Sparkles,
   Trash2,
   X,
 } from 'lucide-react'
-import { clearGeminiKey, getStoredGeminiKey, saveGeminiKey } from '../services/gemini'
+import {
+  clearGeminiKey,
+  getStoredGeminiKey,
+  saveGeminiKey,
+  testGeminiKey,
+} from '../services/gemini'
 
 export default function SettingsModal({ isOpen, onClose, onKeyUpdated }) {
   const stored = getStoredGeminiKey()
@@ -19,6 +26,8 @@ export default function SettingsModal({ isOpen, onClose, onKeyUpdated }) {
   )
   const [showKey, setShowKey] = useState(false)
   const [savedNotice, setSavedNotice] = useState('')
+  const [testing, setTesting] = useState(false)
+  const [testResult, setTestResult] = useState(null)
 
   useEffect(() => {
     if (!isOpen) return
@@ -46,8 +55,21 @@ export default function SettingsModal({ isOpen, onClose, onKeyUpdated }) {
     }, 900)
   }
 
+  const handleTest = async () => {
+    setTesting(true)
+    setTestResult(null)
+    const result = await testGeminiKey(inputKey)
+    setTesting(false)
+    setTestResult(result)
+    if (result.ok && inputKey.trim()) {
+      saveGeminiKey(inputKey)
+      onKeyUpdated()
+    }
+  }
+
   const handleClear = () => {
     setInputKey('')
+    setTestResult(null)
     clearGeminiKey()
     onKeyUpdated()
     setSavedNotice('Chave removida do navegador.')
@@ -152,15 +174,50 @@ export default function SettingsModal({ isOpen, onClose, onKeyUpdated }) {
             </div>
           </div>
 
-          <a
-            href="https://aistudio.google.com/apikey"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0070F3] hover:text-[#005AD6] underline underline-offset-2"
-          >
-            Criar chave gratuita (sem cartão) no Google AI Studio
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
+          <div className="flex items-center justify-between gap-2">
+            <a
+              href="https://aistudio.google.com/apikey"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0070F3] hover:text-[#005AD6] underline underline-offset-2"
+            >
+              Criar chave gratuita (AI Studio)
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+
+            <button
+              type="button"
+              onClick={handleTest}
+              disabled={testing || (!inputKey.trim() && !stored.key)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-white border border-[#B8D7FF] px-3 py-1.5 text-xs font-bold text-[#005AD6] hover:bg-[#E5F1FF] disabled:opacity-50 cursor-pointer"
+            >
+              {testing ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>Testando...</span>
+                </>
+              ) : (
+                <span>Testar conexão</span>
+              )}
+            </button>
+          </div>
+
+          {testResult && (
+            <div
+              className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${
+                testResult.ok
+                  ? 'bg-[#E2F8F0] border-[#9CE5CC] text-[#007553]'
+                  : 'bg-[#FFE8F0] border-[#FFB3C9] text-[#B51746]'
+              }`}
+            >
+              {testResult.ok ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+              ) : (
+                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+              )}
+              <span>{testResult.message}</span>
+            </div>
+          )}
 
           {savedNotice && (
             <div className="rounded-xl bg-[#E2F8F0] border border-[#9CE5CC] px-3 py-2 text-xs font-semibold text-[#007553]">
