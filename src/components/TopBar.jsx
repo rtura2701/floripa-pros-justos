@@ -43,23 +43,23 @@ export default function TopBar({
   hasGeminiKey,
 }) {
   return (
-    <header className="relative z-30 flex items-center justify-between gap-2 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-[#E7E0D3] px-3 sm:px-5 py-2.5 shadow-[0_2px_12px_-4px_rgba(15,41,66,0.08)]">
+    <header className="relative z-30 flex items-center justify-between gap-1.5 sm:gap-2 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-[#E7E0D3] px-2.5 sm:px-5 py-2.5 shadow-[0_2px_12px_-4px_rgba(15,41,66,0.08)]">
       {/* Marca */}
-      <div className="flex items-center gap-2 shrink-0">
-        <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-white border border-[#E7E0D3] p-1 shadow-xs">
+      <div className="flex items-center gap-2 min-w-0">
+        <div className="flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-white border border-[#E7E0D3] p-1 shadow-xs">
           <img
             src="/logo.png"
-            alt="Logo IlhaGuia"
+            alt="Logo Floripa pros Justos"
             className="h-full w-full object-contain"
           />
         </div>
-        <div>
+        <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <h1 className="font-editorial text-base sm:text-xl font-bold leading-none text-[#0F2942] whitespace-nowrap">
-              IlhaGuia
+            <h1 className="font-editorial text-[14px] sm:text-xl font-bold leading-tight text-[#0F2942] whitespace-nowrap">
+              Floripa pros Justos
             </h1>
-            <span className="hidden sm:inline-flex items-center rounded-full bg-[#E8F6F8] px-2 py-0.5 text-[11px] font-semibold text-[#0B828E] border border-[#BBE6EB]">
-              Floripa · Ilha
+            <span className="hidden md:inline-flex items-center rounded-full bg-[#E8F6F8] px-2 py-0.5 text-[11px] font-semibold text-[#0B828E] border border-[#BBE6EB]">
+              Ilha de SC
             </span>
           </div>
           <p className="text-[11px] text-[#556E85] leading-tight hidden sm:block">
@@ -69,10 +69,10 @@ export default function TopBar({
       </div>
 
       {/* Clima da Ilha + Ações */}
-      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <div className="flex items-center gap-1 sm:gap-2 shrink-0">
         {/* Resumo compacto de clima e vento */}
         <div
-          className="flex items-center gap-1.5 sm:gap-2 rounded-full bg-white border border-[#E7E0D3] px-2.5 py-1.5 text-xs font-medium text-[#0F2942] shadow-2xs"
+          className="flex items-center gap-1 sm:gap-2 rounded-full bg-white border border-[#E7E0D3] px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-medium text-[#0F2942] shadow-2xs"
           title={
             islandWeather
               ? `${islandWeather.weatherLabel} na Ilha · Vento ${islandWeather.windSpeed} km/h ${islandWeather.windDir}`
@@ -86,11 +86,11 @@ export default function TopBar({
             </span>
           ) : islandWeather ? (
             <>
-              <WeatherIcon name={islandWeather.weatherIcon} className="h-4 w-4 shrink-0" />
+              <WeatherIcon name={islandWeather.weatherIcon} className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
               <span className="font-bold tabular-nums">{islandWeather.temperature}°C</span>
               <span className="text-[#E7E0D3]">|</span>
-              <span className="flex items-center gap-1 text-[#294661] tabular-nums">
-                <Wind className="h-3.5 w-3.5 text-[#0E9AA7]" />
+              <span className="flex items-center gap-0.5 sm:gap-1 text-[#294661] tabular-nums">
+                <Wind className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-[#0E9AA7]" />
                 <span>{islandWeather.windSpeed} km/h</span>
               </span>
             </>
@@ -106,7 +106,7 @@ export default function TopBar({
           disabled={gpsLoading}
           aria-label="Minha localização"
           title={userLocation ? 'Atualizar minha localização GPS' : 'Ativar minha localização GPS'}
-          className={`flex items-center gap-1.5 rounded-full px-2.5 sm:px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer border ${
+          className={`flex items-center gap-1.5 rounded-full px-2 sm:px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer border ${
             userLocation
               ? 'bg-[#E8F6F8] text-[#0B828E] border-[#0E9AA7]/40 shadow-2xs'
               : 'bg-white text-[#0F2942] border-[#E7E0D3] hover:border-[#0E9AA7]/50 hover:bg-[#FAF8F5]'
@@ -130,7 +130,7 @@ export default function TopBar({
           onClick={onOpenSettings}
           aria-label="Configurações da Gemini API"
           title="Configurar chave gratuita da Gemini API"
-          className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white border border-[#E7E0D3] text-[#0F2942] hover:border-[#0E9AA7]/50 hover:bg-[#FAF8F5] transition-all cursor-pointer shadow-2xs"
+          className="relative flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-white border border-[#E7E0D3] text-[#0F2942] hover:border-[#0E9AA7]/50 hover:bg-[#FAF8F5] transition-all cursor-pointer shadow-2xs"
         >
           <Settings className="h-4 w-4" />
           <span

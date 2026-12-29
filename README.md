@@ -1,10 +1,10 @@
-# IlhaGuia — Assistente de Viagem na Ilha de Florianópolis
+# Floripa pros Justos — Assistente de Viagem na Ilha de Florianópolis
 
 Aplicação web **mobile-first** (com suporte a **PWA**) focada exclusivamente na **Ilha de Santa Catarina (Florianópolis - SC)**, construída 100% com serviços gratuitos e sem exigir cartão de crédito.
 
 ## Recursos
 
-- **Mapa interativo travado na Ilha** (`react-leaflet` + OpenStreetMap / CartoDB Positron) com pinos por categoria.
+- **Mapa interativo travado na Ilha** (`react-leaflet` + OpenStreetMap) com pinos por categoria.
 - **Filtros rápidos**: `Praias`, `Café`, `Bar & Samba`, `Feirinha`, `Outdoor` e `Perto de mim` via Overpass/Nominatim.
 - **Assistente IA opcional (Gemini API gratuita)** para pedidos em linguagem natural, travado na Ilha de Florianópolis.
 - **Clima e vento em tempo real** (Open-Meteo) para toda a Ilha e para cada local.
@@ -27,7 +27,7 @@ npm run build
 ## Onde colar a chave gratuita da Gemini API
 
 1. Crie uma chave gratuita (sem cartão de crédito) no [Google AI Studio](https://aistudio.google.com/apikey).
-2. Abra o **IlhaGuia**, toque no ícone de **Configurações** (engrenagem no canto superior direito) e cole a chave.
+2. Abra o **Floripa pros Justos**, toque no ícone de **Configurações** (engrenagem no canto superior direito) e cole a chave.
 3. Ela fica salva apenas no `localStorage` do seu navegador (nunca vai para o GitHub).
 4. Opcionalmente, para desenvolvimento local, copie `.env.example` para `.env.local` e preencha `VITE_GEMINI_API_KEY`.
 

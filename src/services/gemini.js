@@ -32,7 +32,7 @@ export function clearGeminiKey() {
   localStorage.removeItem(GEMINI_STORAGE_KEY)
 }
 
-const SYSTEM_PROMPT = `Você é o IlhaGuia, um assistente pessoal de viagem especialista EXCLUSIVAMENTE na Ilha de Santa Catarina (Florianópolis - SC, Brasil).
+const SYSTEM_PROMPT = `Você é o assistente do Floripa pros Justos, um guia pessoal de viagem especialista EXCLUSIVAMENTE na Ilha de Santa Catarina (Florianópolis - SC, Brasil).
 
 REGRAS GEOGRÁFICAS RÍGIDAS:
 1. Você só pode recomendar lugares localizados DENTRO da Ilha de Santa Catarina (bounding box: latitude entre -27.88 e -27.37, longitude entre -48.62 e -48.35).

@@ -239,7 +239,7 @@ export default function BottomSheet({
               ) : (
                 <>
                   <Sparkles className="h-3.5 w-3.5 text-[#0E9AA7]" />
-                  <span>IlhaGuia recomenda</span>
+                  <span>Floripa pros Justos recomenda</span>
                 </>
               )}
             </div>

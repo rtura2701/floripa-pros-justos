@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ilhaguia-shell-v2'
+const CACHE_NAME = 'floripa-pros-justos-v1'
 const SHELL_ASSETS = ['/', '/index.html', '/manifest.json', '/logo.png', '/icon-192.png', '/icon-512.png']
 
 self.addEventListener('install', (event) => {

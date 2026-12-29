@@ -180,7 +180,7 @@ export default function App() {
             setOutOfIsland(true)
             setPlaces([])
             setAssistantReply(
-              'O IlhaGuia é focado exclusivamente na Ilha de Santa Catarina (Florianópolis). Tente buscar uma praia, café ou bairro dentro da Ilha!'
+              'O Floripa pros Justos é focado exclusivamente na Ilha de Santa Catarina (Florianópolis). Tente buscar uma praia, café ou bairro dentro da Ilha!'
             )
           } else {
             setPlaces(osmRes.places)

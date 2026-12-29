@@ -90,7 +90,7 @@ export default function SettingsModal({ isOpen, onClose, onKeyUpdated }) {
         <form onSubmit={handleSave} className="p-5 space-y-4">
           <div className="rounded-2xl bg-white border border-[#E7E0D3] p-3.5 text-xs text-[#294661] space-y-1.5 leading-relaxed">
             <p>
-              Com uma chave gratuita do <strong>Google AI Studio</strong>, o IlhaGuia entende pedidos
+              Com uma chave gratuita do <strong>Google AI Studio</strong>, o Floripa pros Justos entende pedidos
               naturais como <em>"quero tomar um café perto da Lagoa"</em> ou{' '}
               <em>"onde tem um samba hoje?"</em>.
             </p>
