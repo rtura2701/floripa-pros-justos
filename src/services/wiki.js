@@ -1,4 +1,16 @@
 const WIKI_CACHE = new Map()
+const IN_FLIGHT = new Map()
+
+let wikiQueue = Promise.resolve()
+function enqueueWiki(fn) {
+  const next = wikiQueue.then(async () => {
+    const res = await fn()
+    await new Promise((r) => setTimeout(r, 150))
+    return res
+  })
+  wikiQueue = next.catch(() => {})
+  return next
+}
 
 function normalizeText(value) {
   return (value || '')
@@ -70,7 +82,7 @@ async function queryWikipediaLang(lang, searchQuery, placeName) {
   return null
 }
 
-async function queryWikimediaCommonsGallery(searchQuery, placeName, limit = 6) {
+async function queryWikimediaCommonsGallery(searchQuery, placeName, limit = 8) {
   const url = new URL('https://commons.wikimedia.org/w/api.php')
   url.searchParams.set('action', 'query')
   url.searchParams.set('format', 'json')
@@ -102,7 +114,7 @@ async function queryWikimediaCommonsGallery(searchQuery, placeName, limit = 6) {
       continue
     }
     const normTitle = normalizeText(page.title)
-    if (normTitle.includes('map') || normTitle.includes('flag') || normTitle.includes('brasao')) {
+    if (/bandeira|flag|brasao|map|locator|landsat/i.test(normTitle)) {
       continue
     }
     const hasGeo =
@@ -125,57 +137,68 @@ export async function fetchWikiDetails(placeName, category = 'praia', customQuer
     return WIKI_CACHE.get(cacheKey)
   }
 
-  const queries = [`${effectiveName} Florianópolis`, `${effectiveName} Santa Catarina`]
-
-  let summary = null
-  const images = []
-
-  const addImage = (url) => {
-    if (url && !images.includes(url)) {
-      images.push(url)
-    }
+  if (IN_FLIGHT.has(cacheKey)) {
+    return IN_FLIGHT.get(cacheKey)
   }
 
-  try {
-    // 1. Wikipedia PT
-    for (const q of queries) {
-      const pt = await queryWikipediaLang('pt', q, effectiveName)
-      if (pt) {
-        if (pt.extract) summary = pt.extract
-        addImage(pt.imageUrl)
-        break
+  const promise = enqueueWiki(async () => {
+    if (WIKI_CACHE.has(cacheKey)) {
+      return WIKI_CACHE.get(cacheKey)
+    }
+
+    const queries = [`${effectiveName} Florianópolis`, `${effectiveName} Santa Catarina`]
+
+    let summary = null
+    const images = []
+
+    const addImage = (url) => {
+      if (url && !images.includes(url)) {
+        images.push(url)
       }
     }
 
-    // 2. Fallback Wikipedia EN
-    if (!summary || images.length === 0) {
-      const en = await queryWikipediaLang('en', `${effectiveName} Florianopolis`, effectiveName)
-      if (en) {
-        if (!summary && en.extract) summary = en.extract
-        addImage(en.imageUrl)
+    try {
+      for (const q of queries) {
+        const pt = await queryWikipediaLang('pt', q, effectiveName)
+        if (pt) {
+          if (pt.extract) summary = pt.extract
+          addImage(pt.imageUrl)
+          break
+        }
       }
+
+      if (!summary || images.length === 0) {
+        const en = await queryWikipediaLang('en', `${effectiveName} Florianopolis`, effectiveName)
+        if (en) {
+          if (!summary && en.extract) summary = en.extract
+          addImage(en.imageUrl)
+        }
+      }
+
+      const commonsImages = await queryWikimediaCommonsGallery(
+        `${effectiveName} Florianópolis`,
+        effectiveName,
+        8
+      )
+      for (const url of commonsImages) {
+        addImage(url)
+        if (images.length >= 4) break
+      }
+    } catch {
+      // Fail silently
     }
 
-    // 3. Galeria Wikimedia Commons (para ter até 3 cartões-postais reais por lugar!)
-    const commonsImages = await queryWikimediaCommonsGallery(
-      `${effectiveName} Florianópolis`,
-      effectiveName,
-      7
-    )
-    for (const url of commonsImages) {
-      addImage(url)
-      if (images.length >= 3) break
+    const result = {
+      summary,
+      imageUrl: images[0] || null,
+      images,
     }
-  } catch {
-    // Fail silently and let UI use editorial fallback
-  }
 
-  const result = {
-    summary,
-    imageUrl: images[0] || null,
-    images,
-  }
+    WIKI_CACHE.set(cacheKey, result)
+    IN_FLIGHT.delete(cacheKey)
+    return result
+  })
 
-  WIKI_CACHE.set(cacheKey, result)
-  return result
+  IN_FLIGHT.set(cacheKey, promise)
+  return promise
 }

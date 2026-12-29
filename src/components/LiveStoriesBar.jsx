@@ -4,19 +4,22 @@ import { ISLAND_STORIES } from '../data/stories'
 import { fetchWikiDetails } from '../services/wiki'
 
 function StoryBubble({ story, isSeen, onOpen }) {
-  const [thumbUrl, setThumbUrl] = useState(null)
+  const [fetchedThumb, setFetchedThumb] = useState(null)
+  const hasPreloadedPhoto = Boolean(story.photos?.length)
+  const thumbUrl = story.photos?.[0] || fetchedThumb
 
   useEffect(() => {
+    if (hasPreloadedPhoto) return undefined
     let active = true
     fetchWikiDetails(story.wikiQuery, story.category).then((res) => {
       if (active && res?.imageUrl) {
-        setThumbUrl(res.imageUrl)
+        setFetchedThumb(res.imageUrl)
       }
     })
     return () => {
       active = false
     }
-  }, [story.wikiQuery, story.category])
+  }, [hasPreloadedPhoto, story.wikiQuery, story.category])
 
   return (
     <button
@@ -71,10 +74,10 @@ export default function LiveStoriesBar({ seenStoryIds, onOpenStory }) {
     <div className="bg-white border-b border-[#DCE8F8]">
       <div className="flex items-center justify-between px-3.5 pt-2 pb-0.5">
         <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#0070F3]">
-          Stories ao vivo · Atrações na Ilha
+          Stories das Praias &amp; Ilha · 4+ fotos
         </span>
         <span className="text-[10px] font-semibold text-[#526B8D]">
-          Toque para abrir
+          Deslize e toque
         </span>
       </div>
       <div
