@@ -13,6 +13,7 @@ import {
 import FilterChips from './FilterChips'
 import LiveStoriesBar from './LiveStoriesBar'
 import PlaceCard from './PlaceCard'
+import WeatherFeedPost from './WeatherFeedPost'
 
 const QUICK_PROMPTS = [
   'Onde ver o pôr do sol hoje?',
@@ -29,8 +30,10 @@ export default function BottomSheet({
   sunFilter,
   onChangeSunFilter,
   islandWeather,
+  weatherLoading,
   seenStoryIds,
   onOpenStory,
+  onOpenAgoraStory,
   query,
   onQueryChange,
   onSubmitQuery,
@@ -49,12 +52,16 @@ export default function BottomSheet({
   likedIds,
   onToggleSave,
   onToggleLike,
+  onShare,
   onSelectPlace,
   onViewOnMap,
   userLocation,
   cardRefs,
   onOpenSettings,
 }) {
+  const showWeatherBulletin =
+    !loading && !outOfIsland && !assistantReply && (!activeCategory || activeCategory === 'praia')
+
   return (
     <aside
       className={`
@@ -155,7 +162,7 @@ export default function BottomSheet({
         <LiveStoriesBar seenStoryIds={seenStoryIds} onOpenStory={onOpenStory} />
 
         {/* Chips de filtro rápido no Mobile Feed */}
-        <div className="lg:hidden bg-white/90 border-b border-[#DCE8F8] px-2.5 py-1.5">
+        <div className="lg:hidden bg-white/95 border-b border-[#DCE8F8] px-2.5 py-1.5">
           <FilterChips
             variant="pills"
             activeCategory={activeCategory}
@@ -165,10 +172,10 @@ export default function BottomSheet({
           />
         </div>
 
-        <div className="px-3 sm:px-4 py-3.5 space-y-4">
-          {/* Sub-barra especial da aba Mirantes: Nascer vs Pôr do Sol + horários de hoje */}
+        <div className="px-0 sm:px-4 py-3 space-y-3 sm:space-y-4">
+          {/* Sub-barra especial da aba Mirantes */}
           {activeCategory === 'mirantes' && (
-            <div className="rounded-3xl bg-linear-to-r from-[#FFF0E6] via-[#FFF6E6] to-[#FFE8F0] border border-[#FFC5A8] p-3.5 space-y-2.5 shadow-2xs">
+            <div className="mx-3 sm:mx-0 rounded-3xl bg-linear-to-r from-[#FFF0E6] via-[#FFF6E6] to-[#FFE8F0] border border-[#FFC5A8] p-3.5 space-y-2.5 shadow-2xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-extrabold text-[#0B1F3A]">
                   Mirantes de Sol da Ilha
@@ -211,26 +218,28 @@ export default function BottomSheet({
             </div>
           )}
 
-          {/* Banner para ativar Agente IA com pesquisa em tempo real */}
+          {/* Banner discreto para ativar Agente IA */}
           {!hasGeminiKey && (
-            <button
-              type="button"
-              onClick={onOpenSettings}
-              className="flex w-full items-center justify-between rounded-2xl bg-linear-to-r from-[#E5F1FF] via-[#F3F8FF] to-[#FFF5DF] border border-[#B8D7FF] px-3.5 py-2.5 text-left text-[11.5px] text-[#0B1F3A] hover:border-[#0070F3] transition-colors cursor-pointer shadow-2xs"
-            >
-              <span className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-[#0070F3] shrink-0" />
-                <span>
-                  Quer um <strong>Agente de Viagem em tempo real</strong> (Gemini + Google)?
+            <div className="px-3 sm:px-0">
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="flex w-full items-center justify-between rounded-2xl bg-linear-to-r from-[#E5F1FF] via-[#F3F8FF] to-[#FFF5DF] border border-[#B8D7FF] px-3.5 py-2.5 text-left text-[11.5px] text-[#0B1F3A] hover:border-[#0070F3] transition-colors cursor-pointer shadow-2xs"
+              >
+                <span className="flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-[#0070F3] shrink-0" />
+                  <span>
+                    Quer um <strong>Agente de Viagem em tempo real</strong> (Gemini + Google)?
+                  </span>
                 </span>
-              </span>
-              <span className="font-bold text-[#005AD6] underline shrink-0 ml-2">Ativar</span>
-            </button>
+                <span className="font-bold text-[#005AD6] underline shrink-0 ml-2">Ativar</span>
+              </button>
+            </div>
           )}
 
           {/* Erro amigável */}
           {error && (
-            <div className="flex items-start gap-2.5 rounded-2xl bg-[#FFE8F0] border border-[#FFB3C9] p-3.5 text-xs text-[#B51746]">
+            <div className="mx-3 sm:mx-0 flex items-start gap-2.5 rounded-2xl bg-[#FFE8F0] border border-[#FFB3C9] p-3.5 text-xs text-[#B51746]">
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
               <p className="leading-relaxed font-medium">{error}</p>
             </div>
@@ -239,7 +248,7 @@ export default function BottomSheet({
           {/* Resposta do Agente de Viagem + Fontes em tempo real */}
           {assistantReply && (
             <div
-              className={`rounded-2xl border p-3.5 text-xs leading-relaxed space-y-2 ${
+              className={`mx-3 sm:mx-0 rounded-2xl border p-3.5 text-xs leading-relaxed space-y-2 ${
                 outOfIsland
                   ? 'bg-[#FFF5DF] border-[#FFE09E] text-[#9B5104]'
                   : 'bg-white border-[#B8D7FF] text-[#0B1F3A] shadow-xs'
@@ -288,23 +297,34 @@ export default function BottomSheet({
             </div>
           )}
 
+          {/* Post orgânico de Boletim ao Vivo (Clima, Chuva, Vento & Dica do Dia) */}
+          {showWeatherBulletin && (
+            <WeatherFeedPost
+              islandWeather={islandWeather}
+              loading={weatherLoading}
+              onSelectCategory={onSelectCategory}
+              onOpenStory={onOpenAgoraStory}
+              onShare={onShare}
+            />
+          )}
+
           {/* Loading skeletons */}
           {loading && (
-            <div className="space-y-4">
+            <div className="space-y-3 sm:space-y-4">
               {[1, 2].map((i) => (
                 <div
                   key={i}
-                  className="rounded-3xl bg-white border border-[#DCE8F8] overflow-hidden animate-pulse"
+                  className="bg-white border-y sm:border border-[#DCE8F8] sm:rounded-3xl overflow-hidden animate-pulse"
                 >
                   <div className="flex items-center gap-3 px-4 py-3">
-                    <div className="h-10 w-10 rounded-full bg-[#E5F1FF]" />
+                    <div className="h-9 w-9 rounded-full bg-[#E5F1FF]" />
                     <div className="space-y-1.5 flex-1">
-                      <div className="h-4 w-1/2 rounded bg-[#E5F1FF]" />
+                      <div className="h-3.5 w-1/2 rounded bg-[#E5F1FF]" />
                       <div className="h-3 w-1/3 rounded bg-[#F3F8FF]" />
                     </div>
                   </div>
-                  <div className="h-52 bg-[#E5F1FF]" />
-                  <div className="p-4 space-y-2.5">
+                  <div className="h-64 bg-[#E5F1FF]" />
+                  <div className="p-4 space-y-2">
                     <div className="h-4 w-full rounded bg-[#F3F8FF]" />
                     <div className="h-4 w-4/5 rounded bg-[#F3F8FF]" />
                   </div>
@@ -313,9 +333,9 @@ export default function BottomSheet({
             </div>
           )}
 
-          {/* Feed de Posts */}
+          {/* Feed orgânico de Posts */}
           {!loading && places.length > 0 && (
-            <div className="space-y-4">
+            <div className="space-y-3 sm:space-y-4">
               {places.map((place) => (
                 <PlaceCard
                   key={place.id}
@@ -325,6 +345,7 @@ export default function BottomSheet({
                   isLiked={likedIds.has(place.id)}
                   onToggleSave={onToggleSave}
                   onToggleLike={onToggleLike}
+                  onShare={onShare}
                   userLocation={userLocation}
                   onSelect={onSelectPlace}
                   onViewOnMap={onViewOnMap}
@@ -339,7 +360,7 @@ export default function BottomSheet({
 
           {/* Estado vazio */}
           {!loading && places.length === 0 && !error && !outOfIsland && (
-            <div className="rounded-3xl bg-white border border-[#D4E4FA] p-6 text-center space-y-2">
+            <div className="mx-3 sm:mx-0 rounded-3xl bg-white border border-[#D4E4FA] p-6 text-center space-y-2">
               <MapPin className="h-8 w-8 mx-auto text-[#0070F3]" />
               <h3 className="font-editorial text-base font-bold text-[#0B1F3A]">
                 {activeCategory === 'salvos'

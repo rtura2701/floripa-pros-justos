@@ -119,6 +119,27 @@ export default function App() {
     })
   }, [])
 
+  const handleShare = useCallback(
+    async ({ title, text }) => {
+      const shareUrl = typeof window !== 'undefined' ? window.location.href : ''
+      if (navigator.share) {
+        try {
+          await navigator.share({ title, text, url: shareUrl })
+          return
+        } catch {
+          // User canceled or unsupported
+        }
+      }
+      try {
+        await navigator.clipboard?.writeText(`${title}\n\n${text}\n${shareUrl}`)
+        showToast('Dica copiada! Cole no WhatsApp para compartilhar.')
+      } catch {
+        showToast('Use o botão de compartilhar do seu navegador.')
+      }
+    },
+    [showToast]
+  )
+
   useEffect(() => {
     let active = true
     fetchLocalWeather(ISLAND_BOUNDS.center[0], ISLAND_BOUNDS.center[1])
@@ -182,6 +203,15 @@ export default function App() {
 
   const handleSelectCategory = useCallback(
     async (categoryId) => {
+      // Clicar na categoria já ativa volta para o Feed misto orgânico
+      if (activeCategory === categoryId && categoryId !== 'perto') {
+        setActiveCategory(null)
+        setSunFilter('all')
+        setSelectedPlace(null)
+        setPlaces(getInitialIslandHighlights())
+        return
+      }
+
       setActiveCategory(categoryId)
       setSunFilter('all')
       setError('')
@@ -217,7 +247,7 @@ export default function App() {
         setLoading(false)
       }
     },
-    [userLocation, requestGps, savedPlaces]
+    [activeCategory, userLocation, requestGps, savedPlaces]
   )
 
   const executeSearch = useCallback(
@@ -338,8 +368,10 @@ export default function App() {
           sunFilter={sunFilter}
           onChangeSunFilter={setSunFilter}
           islandWeather={islandWeather}
+          weatherLoading={weatherLoading}
           seenStoryIds={seenStoryIds}
           onOpenStory={handleOpenStory}
+          onOpenAgoraStory={() => handleOpenStory(ISLAND_STORIES[0])}
           query={query}
           onQueryChange={setQuery}
           onSubmitQuery={handleSubmitQuery}
@@ -358,6 +390,7 @@ export default function App() {
           likedIds={likedIds}
           onToggleSave={handleToggleSave}
           onToggleLike={handleToggleLike}
+          onShare={handleShare}
           onSelectPlace={handleSelectPlace}
           onViewOnMap={handleViewOnMap}
           userLocation={userLocation}
