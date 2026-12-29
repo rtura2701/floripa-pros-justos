@@ -4,18 +4,16 @@ import BottomSheet from './components/BottomSheet'
 import FilterChips from './components/FilterChips'
 import MapView from './components/MapView'
 import PlaceCard from './components/PlaceCard'
-import SettingsModal from './components/SettingsModal'
 import StoryViewerModal from './components/StoryViewerModal'
 import TopBar from './components/TopBar'
 import { ISLAND_BOUNDS, isInsideIsland } from './constants/island'
 import { ISLAND_STORIES } from './data/stories'
-import { askGeminiAssistant, getStoredGeminiKey } from './services/gemini'
 import {
   fetchOsmCategory,
-  getInitialIslandHighlights,
+  getRealtimeIslandFeed,
   searchNominatimIsland,
 } from './services/osm'
-import { fetchLocalWeather } from './services/weather'
+import { fetchLocalWeather, fetchMarineConditions } from './services/weather'
 
 const SAVED_STORAGE_KEY = 'floripa_pros_justos_saved'
 const LIKED_STORAGE_KEY = 'floripa_pros_justos_liked'
@@ -32,12 +30,16 @@ function loadJsonArray(key) {
 }
 
 export default function App() {
-  const [places, setPlaces] = useState(() => getInitialIslandHighlights())
+  const [islandWeather, setIslandWeather] = useState(null)
+  const [marineWeather, setMarineWeather] = useState(null)
+  const [weatherLoading, setWeatherLoading] = useState(true)
+
+  const [places, setPlaces] = useState(() => getRealtimeIslandFeed(null))
   const [savedPlaces, setSavedPlaces] = useState(() => loadJsonArray(SAVED_STORAGE_KEY))
   const [likedIdsList, setLikedIdsList] = useState(() => loadJsonArray(LIKED_STORAGE_KEY))
   const [selectedPlace, setSelectedPlace] = useState(null)
   const [activeCategory, setActiveCategory] = useState(null)
-  const [sunFilter, setSunFilter] = useState('all') // 'all' | 'sunrise' | 'sunset'
+  const [sunFilter, setSunFilter] = useState('all')
 
   const [activeStory, setActiveStory] = useState(null)
   const [seenStoryIds, setSeenStoryIds] = useState(() => new Set())
@@ -45,14 +47,8 @@ export default function App() {
   const [query, setQuery] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [assistantReply, setAssistantReply] = useState('')
-  const [assistantSources, setAssistantSources] = useState([])
-  const [assistantGrounded, setAssistantGrounded] = useState(false)
+  const [noticeMsg, setNoticeMsg] = useState('')
   const [outOfIsland, setOutOfIsland] = useState(false)
-  const [liveWebSearch, setLiveWebSearch] = useState(true)
-
-  const [islandWeather, setIslandWeather] = useState(null)
-  const [weatherLoading, setWeatherLoading] = useState(true)
 
   const [userLocation, setUserLocation] = useState(null)
   const [gpsLoading, setGpsLoading] = useState(false)
@@ -60,11 +56,10 @@ export default function App() {
   const [toastMsg, setToastMsg] = useState('')
 
   const [mobileView, setMobileView] = useState('feed')
-  const [settingsOpen, setSettingsOpen] = useState(false)
-  const [hasGeminiKey, setHasGeminiKey] = useState(() => Boolean(getStoredGeminiKey().key))
 
   const cardRefs = useRef(new Map())
   const searchDebounceRef = useRef(null)
+  const hasInteractedRef = useRef(false)
 
   const savedIds = useMemo(() => new Set(savedPlaces.map((p) => p.id)), [savedPlaces])
   const likedIds = useMemo(() => new Set(likedIdsList), [likedIdsList])
@@ -94,7 +89,7 @@ export default function App() {
         try {
           localStorage.setItem(SAVED_STORAGE_KEY, JSON.stringify(next))
         } catch {
-          // ignore storage quota errors
+          // ignore
         }
         showToast(exists ? 'Removido do seu roteiro' : `"${place.name}" salvo no seu roteiro!`)
         if (activeCategory === 'salvos') {
@@ -142,16 +137,23 @@ export default function App() {
 
   useEffect(() => {
     let active = true
-    fetchLocalWeather(ISLAND_BOUNDS.center[0], ISLAND_BOUNDS.center[1])
-      .then((data) => {
-        if (active) setIslandWeather(data)
-      })
-      .catch(() => {
-        // Silencioso na TopBar
-      })
-      .finally(() => {
-        if (active) setWeatherLoading(false)
-      })
+    Promise.all([
+      fetchLocalWeather(ISLAND_BOUNDS.center[0], ISLAND_BOUNDS.center[1]).catch(() => null),
+      fetchMarineConditions().catch(() => null),
+    ]).then(([weather, marine]) => {
+      if (!active) return
+      if (weather) {
+        setIslandWeather(weather)
+        if (!hasInteractedRef.current) {
+          setPlaces(getRealtimeIslandFeed(weather))
+        }
+      }
+      if (marine) {
+        setMarineWeather(marine)
+      }
+      setWeatherLoading(false)
+    })
+
     return () => {
       active = false
     }
@@ -203,12 +205,13 @@ export default function App() {
 
   const handleSelectCategory = useCallback(
     async (categoryId) => {
-      // Clicar na categoria já ativa volta para o Feed misto orgânico
+      hasInteractedRef.current = true
       if (activeCategory === categoryId && categoryId !== 'perto') {
         setActiveCategory(null)
         setSunFilter('all')
+        setNoticeMsg('')
         setSelectedPlace(null)
-        setPlaces(getInitialIslandHighlights())
+        setPlaces(getRealtimeIslandFeed(islandWeather))
         return
       }
 
@@ -216,9 +219,7 @@ export default function App() {
       setSunFilter('all')
       setError('')
       setOutOfIsland(false)
-      setAssistantReply('')
-      setAssistantSources([])
-      setAssistantGrounded(false)
+      setNoticeMsg('')
       setSelectedPlace(null)
 
       if (categoryId === 'salvos') {
@@ -237,7 +238,7 @@ export default function App() {
         const results = await fetchOsmCategory(categoryId, loc)
         setPlaces(results)
         if (categoryId === 'perto' && !loc) {
-          setAssistantReply(
+          setNoticeMsg(
             'GPS desativado: exibindo pontos próximos ao centro da Ilha (Lagoa / Centro).'
           )
         }
@@ -247,7 +248,7 @@ export default function App() {
         setLoading(false)
       }
     },
-    [activeCategory, userLocation, requestGps, savedPlaces]
+    [activeCategory, islandWeather, userLocation, requestGps, savedPlaces]
   )
 
   const executeSearch = useCallback(
@@ -255,50 +256,27 @@ export default function App() {
       const clean = (rawText || '').trim()
       if (!clean) return
 
+      hasInteractedRef.current = true
       setActiveCategory(null)
       setSunFilter('all')
       setError('')
       setOutOfIsland(false)
-      setAssistantReply('')
-      setAssistantSources([])
-      setAssistantGrounded(false)
+      setNoticeMsg('')
       setSelectedPlace(null)
       setLoading(true)
 
-      const { key } = getStoredGeminiKey()
-
       try {
-        if (key) {
-          const aiRes = await askGeminiAssistant(clean, {
-            userLocation,
-            islandWeather,
-            liveWebSearch,
-          })
-          setOutOfIsland(aiRes.outOfIsland)
-          setAssistantReply(aiRes.reply)
-          setAssistantSources(aiRes.sources || [])
-          setAssistantGrounded(Boolean(aiRes.grounded))
-          if (aiRes.outOfIsland) {
-            setPlaces([])
-          } else {
-            setPlaces(aiRes.places)
-            if (aiRes.places.length > 0) {
-              setSelectedPlace(aiRes.places[0])
-            }
-          }
+        const osmRes = await searchNominatimIsland(clean, userLocation)
+        if (osmRes.outOfIsland) {
+          setOutOfIsland(true)
+          setPlaces([])
+          setNoticeMsg(
+            'O Floripa pros Justos é focado exclusivamente na Ilha de Santa Catarina (Florianópolis). Tente buscar uma praia, mirante, café ou bairro dentro da Ilha!'
+          )
         } else {
-          const osmRes = await searchNominatimIsland(clean, userLocation)
-          if (osmRes.outOfIsland) {
-            setOutOfIsland(true)
-            setPlaces([])
-            setAssistantReply(
-              'O Floripa pros Justos é focado exclusivamente na Ilha de Santa Catarina (Florianópolis). Tente buscar uma praia, mirante, café ou bairro dentro da Ilha!'
-            )
-          } else {
-            setPlaces(osmRes.places)
-            if (osmRes.places.length > 0) {
-              setSelectedPlace(osmRes.places[0])
-            }
+          setPlaces(osmRes.places)
+          if (osmRes.places.length > 0) {
+            setSelectedPlace(osmRes.places[0])
           }
         }
       } catch (err) {
@@ -307,7 +285,7 @@ export default function App() {
         setLoading(false)
       }
     },
-    [userLocation, islandWeather, liveWebSearch]
+    [userLocation]
   )
 
   const handleSubmitQuery = useCallback(
@@ -356,8 +334,6 @@ export default function App() {
         userLocation={userLocation}
         gpsLoading={gpsLoading}
         onRequestGps={requestGps}
-        onOpenSettings={() => setSettingsOpen(true)}
-        hasGeminiKey={hasGeminiKey}
       />
 
       <main className="relative flex flex-1 overflow-hidden">
@@ -368,6 +344,7 @@ export default function App() {
           sunFilter={sunFilter}
           onChangeSunFilter={setSunFilter}
           islandWeather={islandWeather}
+          marineWeather={marineWeather}
           weatherLoading={weatherLoading}
           seenStoryIds={seenStoryIds}
           onOpenStory={handleOpenStory}
@@ -377,13 +354,8 @@ export default function App() {
           onSubmitQuery={handleSubmitQuery}
           loading={loading}
           error={error}
-          assistantReply={assistantReply}
-          assistantSources={assistantSources}
-          assistantGrounded={assistantGrounded}
+          noticeMsg={noticeMsg}
           outOfIsland={outOfIsland}
-          hasGeminiKey={hasGeminiKey}
-          liveWebSearch={liveWebSearch}
-          onToggleLiveWebSearch={() => setLiveWebSearch((v) => !v)}
           places={displayedPlaces}
           selectedPlace={selectedPlace}
           savedIds={savedIds}
@@ -395,7 +367,6 @@ export default function App() {
           onViewOnMap={handleViewOnMap}
           userLocation={userLocation}
           cardRefs={cardRefs}
-          onOpenSettings={() => setSettingsOpen(true)}
         />
 
         {/* Mapa + Chips Flutuantes */}
@@ -459,7 +430,7 @@ export default function App() {
           </div>
         )}
 
-        {/* Alternador flutuante Mobile: Feed | Mapa (à esquerda para não colidir com badge no canto direito) */}
+        {/* Alternador flutuante Mobile: Feed | Mapa */}
         <div className="lg:hidden fixed bottom-4 left-3.5 z-[600]">
           <div
             className="flex items-center gap-1 rounded-full bg-[#0B1F3A]/95 backdrop-blur-md p-1 shadow-[0_10px_28px_-6px_rgba(0,112,243,0.4)] border border-white/15"
@@ -509,23 +480,12 @@ export default function App() {
         key={activeStory?.id || 'closed'}
         story={activeStory}
         stories={ISLAND_STORIES}
-        hasGeminiKey={hasGeminiKey}
         savedIds={savedIds}
         likedIds={likedIds}
         onToggleSave={handleToggleSave}
         onToggleLike={handleToggleLike}
         onClose={() => setActiveStory(null)}
         onSelectStory={handleOpenStory}
-        onAskAgentFromStory={(prompt, fallbackCategory) => {
-          setActiveStory(null)
-          setMobileView('feed')
-          if (hasGeminiKey) {
-            setQuery(prompt)
-            handleSubmitQuery(prompt)
-          } else {
-            handleSelectCategory(fallbackCategory)
-          }
-        }}
         onExploreCategory={(catId) => {
           setActiveStory(null)
           setMobileView('feed')
@@ -545,12 +505,6 @@ export default function App() {
           })
           setMobileView('map')
         }}
-      />
-
-      <SettingsModal
-        isOpen={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        onKeyUpdated={() => setHasGeminiKey(Boolean(getStoredGeminiKey().key))}
       />
     </div>
   )

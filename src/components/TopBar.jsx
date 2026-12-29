@@ -7,7 +7,6 @@ import {
   CloudSun,
   Loader2,
   LocateFixed,
-  Settings,
   Sun,
   Wind,
 } from 'lucide-react'
@@ -39,8 +38,6 @@ export default function TopBar({
   userLocation,
   gpsLoading,
   onRequestGps,
-  onOpenSettings,
-  hasGeminiKey,
 }) {
   return (
     <header className="relative z-30 bg-white/95 backdrop-blur-md border-b border-[#DCE8F8] shadow-[0_4px_20px_-6px_rgba(0,112,243,0.12)]">
@@ -72,11 +69,10 @@ export default function TopBar({
           </div>
         </div>
 
-        {/* Clima da Ilha + Ações */}
-        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-          {/* Clima e vento */}
+        {/* Clima da Ilha + GPS */}
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <div
-            className="flex items-center gap-1 sm:gap-2 rounded-full bg-[#F3F8FF] border border-[#D4E4FA] px-2 sm:px-3 py-1 sm:py-1.5 text-[10.5px] sm:text-xs font-semibold text-[#0B1F3A] shadow-2xs"
+            className="flex items-center gap-1 sm:gap-2 rounded-full bg-[#F3F8FF] border border-[#D4E4FA] px-2.5 sm:px-3 py-1 sm:py-1.5 text-[11px] sm:text-xs font-semibold text-[#0B1F3A] shadow-2xs"
             title={
               islandWeather
                 ? `${islandWeather.weatherLabel} na Ilha · Vento ${islandWeather.windSpeed} km/h ${islandWeather.windDir}`
@@ -106,14 +102,13 @@ export default function TopBar({
             )}
           </div>
 
-          {/* Botão GPS */}
           <button
             type="button"
             onClick={onRequestGps}
             disabled={gpsLoading}
             aria-label="Minha localização"
             title={userLocation ? 'Atualizar minha localização GPS' : 'Ativar minha localização GPS'}
-            className={`flex items-center gap-1.5 rounded-full px-2 sm:px-3 py-1.5 text-xs font-bold transition-all cursor-pointer border ${
+            className={`flex items-center gap-1.5 rounded-full px-2.5 sm:px-3 py-1.5 text-xs font-bold transition-all cursor-pointer border ${
               userLocation
                 ? 'bg-[#0070F3] text-white border-[#0070F3] shadow-sm'
                 : 'bg-white text-[#0B1F3A] border-[#D4E4FA] hover:border-[#0070F3] hover:bg-[#F3F8FF]'
@@ -129,22 +124,6 @@ export default function TopBar({
             <span className="hidden md:inline">
               {userLocation ? 'GPS ativo' : 'Minha localização'}
             </span>
-          </button>
-
-          {/* Botão Configurações / Agente IA */}
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            aria-label="Configurações da Gemini API"
-            title="Configurar Agente de Viagem IA (Gemini gratuita)"
-            className="relative flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-white border border-[#D4E4FA] text-[#0B1F3A] hover:border-[#0070F3] hover:bg-[#F3F8FF] transition-all cursor-pointer shadow-2xs"
-          >
-            <Settings className="h-4 w-4" />
-            <span
-              className={`absolute top-1 right-1 h-2.5 w-2.5 rounded-full ring-2 ring-white ${
-                hasGeminiKey ? 'bg-[#00A878]' : 'bg-[#FF9F1C]'
-              }`}
-            />
           </button>
         </div>
       </div>

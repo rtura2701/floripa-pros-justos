@@ -76,14 +76,12 @@ function PostcardTile({ card, isSelected, isSaved, onSelect }) {
 export default function StoryViewerModal({
   story,
   stories,
-  hasGeminiKey,
   savedIds,
   likedIds,
   onToggleSave,
   onToggleLike,
   onClose,
   onSelectStory,
-  onAskAgentFromStory,
   onExploreCategory,
   onViewStoryOnMap,
 }) {
@@ -474,8 +472,8 @@ export default function StoryViewerModal({
             </div>
           )}
 
-          {/* Slide 3: Agente IA em Tempo Real */}
-          {currentSlide.type === 'agent' && (
+          {/* Slide 3: Agenda & Atrações em Tempo Real (sem espera de IA) */}
+          {currentSlide.type === 'agenda' && (
             <div className="pointer-events-auto rounded-3xl bg-[#061224]/78 backdrop-blur-md border border-white/20 p-5 space-y-3.5 shadow-xl">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FF9F1C] px-3 py-1 text-[11px] font-extrabold text-[#0B1F3A] uppercase tracking-wide">
                 <Sparkles className="h-3 w-3" />
@@ -485,18 +483,26 @@ export default function StoryViewerModal({
                 {currentSlide.title}
               </h2>
               <p className="text-sm leading-relaxed text-white/95">{currentSlide.body}</p>
-              <button
-                type="button"
-                onClick={() => onAskAgentFromStory(currentSlide.prompt, story.category)}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-linear-to-r from-[#0070F3] to-[#00B8A9] px-4 py-3 text-sm font-bold text-white shadow-lg hover:opacity-95 cursor-pointer"
-              >
-                <Sparkles className="h-4 w-4 text-[#FFE09E]" />
-                <span>
-                  {hasGeminiKey
-                    ? 'Consultar Agente ao vivo agora'
-                    : 'Explorar atrações agora'}
-                </span>
-              </button>
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => onExploreCategory(story.category)}
+                  className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-linear-to-r from-[#0070F3] to-[#00B8A9] px-4 py-3 text-sm font-bold text-white shadow-lg hover:opacity-95 cursor-pointer"
+                >
+                  <Compass className="h-4 w-4 text-[#FFE09E]" />
+                  <span>Abrir {story.label} no Feed agora</span>
+                </button>
+                {currentSlide.searchQuery && (
+                  <a
+                    href={`https://www.google.com/search?q=${encodeURIComponent(currentSlide.searchQuery)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-white/15 border border-white/25 px-4 py-2.5 text-xs font-bold text-white hover:bg-white/25"
+                  >
+                    <span>Ver programação de hoje no Google</span>
+                  </a>
+                )}
+              </div>
             </div>
           )}
         </div>

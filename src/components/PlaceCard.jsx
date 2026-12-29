@@ -21,7 +21,6 @@ import {
   Navigation,
   Send,
   ShoppingBag,
-  Sparkles,
   Sunrise,
   Sunset,
   Tag,
@@ -62,7 +61,6 @@ function CategoryGlyph({ category, className = 'h-5 w-5' }) {
 }
 
 function getHandleForPlace(place) {
-  if (place.source === 'gemini') return 'agente.floripa'
   switch (place.category) {
     case 'praia':
       return 'praias.floripa'
@@ -298,12 +296,6 @@ export default function PlaceCard({
             <div className="flex items-center gap-1">
               <span className="text-[13px] font-bold text-[#0B1F3A] truncate">{handle}</span>
               <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-[#0070F3] fill-[#E5F1FF]" />
-              {place.source === 'gemini' && (
-                <span className="shrink-0 inline-flex items-center gap-0.5 rounded-full bg-linear-to-r from-[#0070F3] to-[#00B8A9] px-1.5 py-0.5 text-[9px] font-bold text-white">
-                  <Sparkles className="h-2.5 w-2.5" />
-                  AO VIVO
-                </span>
-              )}
             </div>
             <p className="text-[11px] text-[#526B8D] truncate">
               <span className="font-semibold text-[#243E63]">{place.name}</span>

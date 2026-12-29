@@ -1,6 +1,7 @@
 const WEATHER_CACHE = new Map()
 const IN_FLIGHT = new Map()
-const CACHE_TTL_MS = 15 * 60 * 1000 // 15 minutos
+const MARINE_CACHE = { timestamp: 0, data: null }
+const CACHE_TTL_MS = 15 * 60 * 1000
 
 function describeWmoCode(code) {
   if (code === 0) return { label: 'Sol e céu limpo', icon: 'sun' }
@@ -21,7 +22,6 @@ function compassDirection(deg) {
   return dirs[Math.round(deg / 45) % 8]
 }
 
-// Fila simples para evitar rajadas de requisições simultâneas no Open-Meteo (429)
 let queueChain = Promise.resolve()
 function enqueueRequest(fn) {
   const run = queueChain.then(async () => {
@@ -33,12 +33,46 @@ function enqueueRequest(fn) {
   return run
 }
 
+export async function fetchMarineConditions() {
+  if (MARINE_CACHE.data && Date.now() - MARINE_CACHE.timestamp < CACHE_TTL_MS) {
+    return MARINE_CACHE.data
+  }
+
+  const url = new URL('https://marine-api.open-meteo.com/v1/marine')
+  url.searchParams.set('latitude', '-27.63')
+  url.searchParams.set('longitude', '-48.44')
+  url.searchParams.set('current', 'wave_height,wave_period')
+  url.searchParams.set('timezone', 'America/Sao_Paulo')
+
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 7000)
+
+  try {
+    const res = await fetch(url.toString(), { signal: controller.signal })
+    if (!res.ok) return null
+    const json = await res.json()
+    const current = json.current || {}
+    if (typeof current.wave_height !== 'number') return null
+
+    const data = {
+      waveHeight: Number(current.wave_height.toFixed(1)),
+      wavePeriod: Math.round(current.wave_period ?? 7),
+    }
+    MARINE_CACHE.timestamp = Date.now()
+    MARINE_CACHE.data = data
+    return data
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timeout)
+  }
+}
+
 export async function fetchLocalWeather(lat, lon) {
   if (typeof lat !== 'number' || typeof lon !== 'number') {
     throw new Error('Coordenadas inválidas para consultar o clima.')
   }
 
-  // Grade de ~10km (1 casa decimal) agrupa regiões da Ilha (Norte, Centro/Leste, Sul) evitando 429
   const cacheKey = `${lat.toFixed(1)},${lon.toFixed(1)}`
   const cached = WEATHER_CACHE.get(cacheKey)
   if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
@@ -62,7 +96,7 @@ export async function fetchLocalWeather(lat, lon) {
       'current',
       'temperature_2m,weather_code,wind_speed_10m,wind_direction_10m'
     )
-    url.searchParams.set('hourly', 'precipitation_probability')
+    url.searchParams.set('hourly', 'temperature_2m,precipitation_probability')
     url.searchParams.set('daily', 'sunrise,sunset')
     url.searchParams.set('forecast_days', '1')
     url.searchParams.set('timezone', 'America/Sao_Paulo')
@@ -82,16 +116,30 @@ export async function fetchLocalWeather(lat, lon) {
       const current = json.current || {}
       const hourlyTimes = json.hourly?.time || []
       const hourlyRain = json.hourly?.precipitation_probability || []
+      const hourlyTemp = json.hourly?.temperature_2m || []
       const sunriseRaw = json.daily?.sunrise?.[0]
       const sunsetRaw = json.daily?.sunset?.[0]
 
-      let rainChance = 0
+      let currentIdx = 0
       if (hourlyTimes.length > 0 && current.time) {
         const currentHourPrefix = current.time.slice(0, 13)
-        const idx = hourlyTimes.findIndex((t) => t.startsWith(currentHourPrefix))
-        const matched = idx >= 0 ? hourlyRain[idx] : hourlyRain[0]
-        if (typeof matched === 'number') {
-          rainChance = matched
+        const matchedIdx = hourlyTimes.findIndex((t) => t.startsWith(currentHourPrefix))
+        if (matchedIdx >= 0) currentIdx = matchedIdx
+      }
+
+      const rainChance =
+        typeof hourlyRain[currentIdx] === 'number' ? hourlyRain[currentIdx] : 0
+
+      // Previsão resumida para as próximas 3–6 horas
+      const nextHours = []
+      for (let offset = 2; offset <= 6; offset += 2) {
+        const i = currentIdx + offset
+        if (i < hourlyTimes.length) {
+          nextHours.push({
+            hour: hourlyTimes[i].slice(11, 16),
+            temp: Math.round(hourlyTemp[i] ?? current.temperature_2m ?? 24),
+            rain: Math.round(hourlyRain[i] ?? 0),
+          })
         }
       }
 
@@ -105,6 +153,7 @@ export async function fetchLocalWeather(lat, lon) {
         weatherIcon: meta.icon,
         sunrise: sunriseRaw ? sunriseRaw.slice(11, 16) : null,
         sunset: sunsetRaw ? sunsetRaw.slice(11, 16) : null,
+        nextHours,
       }
 
       WEATHER_CACHE.set(cacheKey, { timestamp: Date.now(), data })

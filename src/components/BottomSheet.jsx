@@ -1,11 +1,8 @@
 import {
   AlertTriangle,
-  ExternalLink,
-  Globe,
   Loader2,
   MapPin,
   Search,
-  Sparkles,
   Sunrise,
   Sunset,
   X,
@@ -15,12 +12,12 @@ import LiveStoriesBar from './LiveStoriesBar'
 import PlaceCard from './PlaceCard'
 import WeatherFeedPost from './WeatherFeedPost'
 
-const QUICK_PROMPTS = [
-  'Onde ver o pôr do sol hoje?',
-  'Nascer do sol sem trilha pesada',
-  'Parque verde ou feira pra ir hoje',
-  'O que fazer agora com esse clima?',
-  'Onde comer ostras no Sul',
+const QUICK_SEARCHES = [
+  'Pôr do sol',
+  'Joaquina',
+  'Lagoa da Conceição',
+  'Ribeirão da Ilha',
+  'Jurerê',
 ]
 
 export default function BottomSheet({
@@ -30,6 +27,7 @@ export default function BottomSheet({
   sunFilter,
   onChangeSunFilter,
   islandWeather,
+  marineWeather,
   weatherLoading,
   seenStoryIds,
   onOpenStory,
@@ -39,13 +37,8 @@ export default function BottomSheet({
   onSubmitQuery,
   loading,
   error,
-  assistantReply,
-  assistantSources = [],
-  assistantGrounded = false,
+  noticeMsg,
   outOfIsland,
-  hasGeminiKey,
-  liveWebSearch,
-  onToggleLiveWebSearch,
   places,
   selectedPlace,
   savedIds,
@@ -57,10 +50,9 @@ export default function BottomSheet({
   onViewOnMap,
   userLocation,
   cardRefs,
-  onOpenSettings,
 }) {
   const showWeatherBulletin =
-    !loading && !outOfIsland && !assistantReply && (!activeCategory || activeCategory === 'praia')
+    !loading && !outOfIsland && !noticeMsg && (!activeCategory || activeCategory === 'praia')
 
   return (
     <aside
@@ -71,7 +63,7 @@ export default function BottomSheet({
         overflow-hidden
       `}
     >
-      {/* Barra de Busca / Agente de Viagem IA */}
+      {/* Barra de Busca Instantânea na Ilha */}
       <div className="shrink-0 bg-white/95 backdrop-blur-md px-3.5 sm:px-4 pt-3 pb-2.5 border-b border-[#DCE8F8] space-y-2.5">
         <form
           onSubmit={(e) => {
@@ -86,11 +78,7 @@ export default function BottomSheet({
               type="text"
               value={query}
               onChange={(e) => onQueryChange(e.target.value)}
-              placeholder={
-                hasGeminiKey
-                  ? 'Pergunte ao Agente Floripa em tempo real...'
-                  : 'Buscar mirante, parque, feira, praia...'
-              }
+              placeholder="Buscar praia, mirante, café, bairro na Ilha..."
               className="w-full rounded-full bg-[#F3F8FF] border border-[#D4E4FA] pl-10 pr-8 py-2.5 text-sm text-[#0B1F3A] placeholder:text-[#526B8D]/75 focus:outline-none focus:bg-white focus:border-[#0070F3] focus:ring-2 focus:ring-[#0070F3]/20"
             />
             {query && (
@@ -110,37 +98,13 @@ export default function BottomSheet({
             disabled={loading || !query.trim()}
             className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-linear-to-r from-[#0070F3] to-[#0095E8] hover:opacity-95 disabled:opacity-50 px-4 text-xs font-bold text-white shadow-sm transition-opacity cursor-pointer"
           >
-            {loading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : hasGeminiKey ? (
-              <>
-                <Sparkles className="h-3.5 w-3.5 text-[#FFE09E]" />
-                <span>Agente</span>
-              </>
-            ) : (
-              <span>Buscar</span>
-            )}
+            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <span>Buscar</span>}
           </button>
         </form>
 
-        {/* Sugestões rápidas + switch de busca web em tempo real */}
+        {/* Atalhos rápidos de busca */}
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-          {hasGeminiKey && (
-            <button
-              type="button"
-              onClick={onToggleLiveWebSearch}
-              title="Pesquisa Google em tempo real nas respostas do Agente"
-              className={`shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold border transition-colors cursor-pointer ${
-                liveWebSearch
-                  ? 'bg-[#E2F8F0] border-[#9CE5CC] text-[#007553]'
-                  : 'bg-[#F3F8FF] border-[#D4E4FA] text-[#526B8D]'
-              }`}
-            >
-              <Globe className="h-3 w-3" />
-              <span>Web ao vivo {liveWebSearch ? 'ON' : 'OFF'}</span>
-            </button>
-          )}
-          {QUICK_PROMPTS.map((suggestion) => (
+          {QUICK_SEARCHES.map((suggestion) => (
             <button
               key={suggestion}
               type="button"
@@ -218,25 +182,6 @@ export default function BottomSheet({
             </div>
           )}
 
-          {/* Banner discreto para ativar Agente IA */}
-          {!hasGeminiKey && (
-            <div className="px-3 sm:px-0">
-              <button
-                type="button"
-                onClick={onOpenSettings}
-                className="flex w-full items-center justify-between rounded-2xl bg-linear-to-r from-[#E5F1FF] via-[#F3F8FF] to-[#FFF5DF] border border-[#B8D7FF] px-3.5 py-2.5 text-left text-[11.5px] text-[#0B1F3A] hover:border-[#0070F3] transition-colors cursor-pointer shadow-2xs"
-              >
-                <span className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-[#0070F3] shrink-0" />
-                  <span>
-                    Quer um <strong>Agente de Viagem em tempo real</strong> (Gemini + Google)?
-                  </span>
-                </span>
-                <span className="font-bold text-[#005AD6] underline shrink-0 ml-2">Ativar</span>
-              </button>
-            </div>
-          )}
-
           {/* Erro amigável */}
           {error && (
             <div className="mx-3 sm:mx-0 flex items-start gap-2.5 rounded-2xl bg-[#FFE8F0] border border-[#FFB3C9] p-3.5 text-xs text-[#B51746]">
@@ -245,62 +190,28 @@ export default function BottomSheet({
             </div>
           )}
 
-          {/* Resposta do Agente de Viagem + Fontes em tempo real */}
-          {assistantReply && (
+          {/* Aviso de busca / GPS */}
+          {noticeMsg && (
             <div
-              className={`mx-3 sm:mx-0 rounded-2xl border p-3.5 text-xs leading-relaxed space-y-2 ${
+              className={`mx-3 sm:mx-0 rounded-2xl border p-3.5 text-xs leading-relaxed ${
                 outOfIsland
                   ? 'bg-[#FFF5DF] border-[#FFE09E] text-[#9B5104]'
                   : 'bg-white border-[#B8D7FF] text-[#0B1F3A] shadow-xs'
               }`}
             >
-              <div className="flex items-center justify-between gap-2 font-bold">
-                <div className="flex items-center gap-1.5">
-                  {outOfIsland ? (
-                    <>
-                      <MapPin className="h-3.5 w-3.5 text-[#FF9F1C]" />
-                      <span>Foco exclusivo na Ilha de Floripa</span>
-                    </>
-                  ) : (
-                    <>
-                      <Sparkles className="h-3.5 w-3.5 text-[#0070F3]" />
-                      <span>Agente Floripa pros Justos</span>
-                    </>
-                  )}
-                </div>
-                {assistantGrounded && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#E2F8F0] px-2 py-0.5 text-[10px] font-bold text-[#007553]">
-                    <Globe className="h-2.5 w-2.5" />
-                    Web em tempo real
-                  </span>
-                )}
+              <div className="flex items-center gap-1.5 font-bold mb-1">
+                <MapPin className="h-3.5 w-3.5 text-[#0070F3]" />
+                <span>{outOfIsland ? 'Foco exclusivo na Ilha de Floripa' : 'Aviso da Ilha'}</span>
               </div>
-              <p className="text-[#243E63]">{assistantReply}</p>
-
-              {assistantSources.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[#E5F1FF]">
-                  <span className="text-[10px] font-bold text-[#526B8D]">Fontes:</span>
-                  {assistantSources.map((src) => (
-                    <a
-                      key={src.url}
-                      href={src.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-full bg-[#F3F8FF] border border-[#D4E4FA] px-2 py-0.5 text-[10px] font-semibold text-[#005AD6] hover:underline max-w-[180px] truncate"
-                    >
-                      <span className="truncate">{src.title}</span>
-                      <ExternalLink className="h-2.5 w-2.5 shrink-0" />
-                    </a>
-                  ))}
-                </div>
-              )}
+              <p className="text-[#243E63]">{noticeMsg}</p>
             </div>
           )}
 
-          {/* Post orgânico de Boletim ao Vivo (Clima, Chuva, Vento & Dica do Dia) */}
+          {/* Post orgânico de Boletim ao Vivo (Clima, Chuva, Vento, Ondas & Dica do Dia) */}
           {showWeatherBulletin && (
             <WeatherFeedPost
               islandWeather={islandWeather}
+              marineWeather={marineWeather}
               loading={weatherLoading}
               onSelectCategory={onSelectCategory}
               onOpenStory={onOpenAgoraStory}

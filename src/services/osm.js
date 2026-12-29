@@ -1050,3 +1050,69 @@ export function getInitialIslandHighlights() {
     source: 'curated',
   }))
 }
+
+export function getRealtimeIslandFeed(islandWeather = null) {
+  const hourStr = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Sao_Paulo',
+    hour: 'numeric',
+    hour12: false,
+  }).format(new Date())
+  const hour = Number(hourStr)
+  const weekday = new Intl.DateTimeFormat('pt-BR', {
+    timeZone: 'America/Sao_Paulo',
+    weekday: 'long',
+  }).format(new Date())
+  const isWeekend = /sábado|sabado|domingo/i.test(weekday)
+  const isRainy = (islandWeather?.rainChance ?? 0) >= 45
+  const windDir = islandWeather?.windDir || ''
+  const windSpeed = islandWeather?.windSpeed ?? 0
+
+  const scored = ISLAND_FALLBACK_SPOTS.map((spot, idx) => {
+    const region = getIslandRegion(spot.lat, spot.lon)
+    let score = 100 - idx // Preserva variedade inicial quando empatar
+
+    if (isRainy) {
+      if (['cultura', 'cafe', 'bar_samba', 'feirinha', 'gastronomia'].includes(spot.category)) {
+        score += 35
+      }
+      if (spot.category === 'praia' || spot.category === 'outdoor') {
+        score -= 20
+      }
+    } else {
+      if (hour >= 5 && hour < 11) {
+        if (spot.sunPhase?.includes('Nascer')) score += 32
+        if (['praia', 'cafe', 'outdoor'].includes(spot.category)) score += 22
+      } else if (hour >= 11 && hour < 16) {
+        if (['praia', 'gastronomia', 'cultura', 'outdoor'].includes(spot.category)) score += 24
+      } else if (hour >= 16 && hour < 19) {
+        if (spot.sunPhase?.includes('Pôr')) score += 40
+        if (['mirantes', 'feirinha', 'gastronomia'].includes(spot.category)) score += 20
+      } else {
+        if (['bar_samba', 'gastronomia', 'feirinha'].includes(spot.category)) score += 35
+      }
+    }
+
+    if (isWeekend && (spot.category === 'feirinha' || spot.category === 'bar_samba')) {
+      score += 18
+    }
+
+    if (windSpeed >= 22) {
+      if (windDir.startsWith('S') && (region === 'Norte' || region === 'Centro/Lagoa')) {
+        score += 14
+      }
+      if (windDir.startsWith('N') && region === 'Sul') {
+        score += 14
+      }
+    }
+
+    return {
+      ...spot,
+      region,
+      source: 'curated',
+      _score: score,
+    }
+  })
+
+  scored.sort((a, b) => b._score - a._score)
+  return scored.map(({ _score, ...rest }) => rest)
+}
