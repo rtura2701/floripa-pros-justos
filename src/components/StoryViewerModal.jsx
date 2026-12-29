@@ -760,8 +760,8 @@ export default function StoryViewerModal({
           </button>
         </div>
 
-        {/* Rodapé de ações rápidas da Story */}
-        <div className="relative z-20 flex items-center gap-2 px-4 pb-5 pt-1.5">
+        {/* Rodapé de ações rápidas da Story (com folga inferior no mobile para não conflitar com selo do host) */}
+        <div className="relative z-20 flex items-center gap-2 px-4 pb-16 sm:pb-5 pt-1.5">
           {onToggleLike && (
             <button
               type="button"
